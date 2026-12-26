@@ -171,6 +171,10 @@ function listRarity (stems) {
   return Math.max(0, 0.85 - 0.85 * Math.log1p(times) / Math.log1p(100)) * (listed ? 0.7 : 1);
 }
 
+// A listening passage is a language question whatever category it is filed under.
+const LISTENING = /^\W*(please )?listen\b|which I (will|shall) read/i;
+const scaleOf = t => LISTENING.test(questionText(t).slice(0, 200)) ? 'Language' : t.category;
+
 // ── Score ──────────────────────────────────────────────────────────────────
 
 /** The most telling word of each accepted answer: "(Titus) Lucretius (Carus)" → lucretius. */
@@ -230,7 +234,7 @@ function measure (t, self) {
     return { start: clue.start, end: clue.end, seen: Math.round(seen * 10) / 10, sourced: Math.round(sourced * 100) / 100, unseen, raw };
   });
   if (!clues.length) clues.push({ start: 0, end: text.length, seen: 0, sourced: 0, unseen: 1, raw: 0.5 });
-  if (t.category !== 'Language') return { text, clues, kind: null };
+  if (scaleOf(t) !== 'Language') return { text, clues, kind: null };
 
   const kind = languageKind(text, answerText(t));
   const w = LANGUAGE_WEIGHTS[kind];
@@ -269,7 +273,7 @@ const measured = tossups.map(measure);
 // Rank raw scores within each category.
 const scores = {};
 measured.forEach((m, i) => {
-  const list = scores[tossups[i].category] ??= [];
+  const list = scores[scaleOf(tossups[i])] ??= [];
   if (m.language) list.push(m.language.raw);
   else list.push(...m.clues.map(c => c.raw));
 });
@@ -294,12 +298,12 @@ const profiles = tossups.map((t, i) => {
   let points;
   let guessEnd;
   if (language) {
-    points = [[len, round3(rank(t.category, language.raw))]];
+    points = [[len, round3(rank(scaleOf(t), language.raw))]];
     guessEnd = passageQuestionStart(text) ?? Math.min(language.first ?? len, Math.round(len * 0.5));
   } else {
     let easiest = 1;
     points = clues.map((c, k) => {
-      easiest = Math.min(easiest, rank(t.category, c.raw));
+      easiest = Math.min(easiest, rank(scaleOf(t), c.raw));
       return [c.end, round3(Math.max(0, easiest - EXTRA_CLUE * k))];
     });
     guessEnd = clues.length > 1 ? Math.min(clues[0].end, Math.round(len * 0.5)) : Math.round(len * 0.5);
