@@ -619,6 +619,73 @@ function RoundLink({
 }
 
 // ── Editorial Tossup Card ─────────────────────────────────────────────────
+function Citations({
+  sources
+}) {
+  return sources.length ? sources.map(s => /*#__PURE__*/React.createElement("span", {
+    className: "db-sources__cite",
+    key: s
+  }, s)) : /*#__PURE__*/React.createElement("span", {
+    className: "db-sources__none"
+  }, "No source found");
+}
+
+// The book and page each clue was found on, from `clueSources` in the API.
+function TossupSources({
+  clues,
+  open
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "m-reveal",
+    "data-open": open ? 'true' : 'false'
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "m-reveal__inner"
+  }, /*#__PURE__*/React.createElement("ol", {
+    className: "db-sources__list"
+  }, clues.map(({
+    text,
+    sources
+  }, i) => /*#__PURE__*/React.createElement("li", {
+    key: i
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "db-sources__clue"
+  }, text), /*#__PURE__*/React.createElement(Citations, {
+    sources: sources
+  }))))));
+}
+function PartSources({
+  bonus,
+  part,
+  open
+}) {
+  const clue = bonus.clueSources?.find(c => c.part === part);
+  if (!clue) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    className: "m-reveal",
+    "data-open": open ? 'true' : 'false'
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "m-reveal__inner"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "db-sources__part"
+  }, /*#__PURE__*/React.createElement(Citations, {
+    sources: clue.sources
+  }))));
+}
+function SourcesToggle({
+  open,
+  onToggle
+}) {
+  return /*#__PURE__*/React.createElement("button", {
+    type: "button",
+    className: "db-boni-toggle m-pressable",
+    onClick: e => {
+      e.preventDefault();
+      e.stopPropagation();
+      onToggle();
+    },
+    "aria-expanded": open ? 'true' : 'false'
+  }, open ? 'Hide sources' : 'Show sources');
+}
 function TossupCard({
   tossup,
   highlightedTossup,
@@ -637,6 +704,7 @@ function TossupCard({
   const [copied, setCopied] = React.useState(false);
   const [revealed, setRevealed] = React.useState(false);
   const [othersOpen, setOthersOpen] = React.useState(false);
+  const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [boniOpen, setBoniOpen] = React.useState(false);
   const [boniLoading, setBoniLoading] = React.useState(false);
   const [boniError, setBoniError] = React.useState(null);
@@ -876,10 +944,16 @@ function TossupCard({
     "aria-expanded": boniOpen ? 'true' : 'false'
   }, /*#__PURE__*/React.createElement("span", null, boniOpen ? 'Hide linked boni' : 'Show linked boni'), /*#__PURE__*/React.createElement("span", {
     className: "db-boni-toggle__kbd"
-  }, /*#__PURE__*/React.createElement("kbd", null, "B"))), /*#__PURE__*/React.createElement("a", {
+  }, /*#__PURE__*/React.createElement("kbd", null, "B"))), tossup.clueSources && /*#__PURE__*/React.createElement(SourcesToggle, {
+    open: sourcesOpen,
+    onToggle: () => setSourcesOpen(prev => !prev)
+  }), /*#__PURE__*/React.createElement("a", {
     className: "db-card__round-cta",
     href: roundPageUrl(tossup.set.name, tossup.packet.number)
-  }, "Read whole round \u2192")), /*#__PURE__*/React.createElement("div", {
+  }, "Read whole round \u2192")), tossup.clueSources && /*#__PURE__*/React.createElement(TossupSources, {
+    clues: tossup.clueSources,
+    open: sourcesOpen
+  }), /*#__PURE__*/React.createElement("div", {
     className: "m-reveal db-linked-boni",
     "data-open": boniOpen ? 'true' : 'false'
   }, /*#__PURE__*/React.createElement("div", {
@@ -958,6 +1032,10 @@ function TossupCard({
       [`more-${idx}`]: !prev[`more-${idx}`]
     })),
     hasSearchQuery: false
+  }), /*#__PURE__*/React.createElement(PartSources, {
+    bonus: linkedBonus,
+    part: idx,
+    open: sourcesOpen
   }))))))));
 }
 
@@ -978,6 +1056,7 @@ function BonusCard({
 }) {
   const _id = bonus._id;
   const [copied, setCopied] = React.useState(false);
+  const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [revealedParts, setRevealedParts] = React.useState({});
   const [othersOpenParts, setOthersOpenParts] = React.useState({});
   React.useEffect(() => {
@@ -1196,11 +1275,18 @@ function BonusCard({
       [i]: !prev[i]
     })),
     hasSearchQuery: hasSearchQuery
+  }), /*#__PURE__*/React.createElement(PartSources, {
+    bonus: bonus,
+    part: i,
+    open: sourcesOpen
   })))), /*#__PURE__*/React.createElement("footer", {
     className: "db-card__foot"
   }, /*#__PURE__*/React.createElement("span", {
     className: "db-card__submeta"
-  }, bonus.parts.length, " bonus parts"), /*#__PURE__*/React.createElement("a", {
+  }, bonus.parts.length, " bonus parts"), bonus.clueSources && /*#__PURE__*/React.createElement(SourcesToggle, {
+    open: sourcesOpen,
+    onToggle: () => setSourcesOpen(prev => !prev)
+  }), /*#__PURE__*/React.createElement("a", {
     className: "db-card__round-cta",
     href: roundPageUrl(bonus.set.name, bonus.packet.number)
   }, "Read whole round \u2192")));

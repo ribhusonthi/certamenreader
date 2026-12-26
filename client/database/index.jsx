@@ -522,6 +522,55 @@ function RoundLink ({ question }) {
 }
 
 // ── Editorial Tossup Card ─────────────────────────────────────────────────
+function Citations ({ sources }) {
+  return sources.length
+    ? sources.map(s => <span className='db-sources__cite' key={s}>{s}</span>)
+    : <span className='db-sources__none'>No source found</span>;
+}
+
+// The book and page each clue was found on, from `clueSources` in the API.
+function TossupSources ({ clues, open }) {
+  return (
+    <div className='m-reveal' data-open={open ? 'true' : 'false'}>
+      <div className='m-reveal__inner'>
+        <ol className='db-sources__list'>
+          {clues.map(({ text, sources }, i) => (
+            <li key={i}>
+              <span className='db-sources__clue'>{text}</span>
+              <Citations sources={sources} />
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function PartSources ({ bonus, part, open }) {
+  const clue = bonus.clueSources?.find(c => c.part === part);
+  if (!clue) return null;
+  return (
+    <div className='m-reveal' data-open={open ? 'true' : 'false'}>
+      <div className='m-reveal__inner'>
+        <div className='db-sources__part'><Citations sources={clue.sources} /></div>
+      </div>
+    </div>
+  );
+}
+
+function SourcesToggle ({ open, onToggle }) {
+  return (
+    <button
+      type='button'
+      className='db-boni-toggle m-pressable'
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); onToggle(); }}
+      aria-expanded={open ? 'true' : 'false'}
+    >
+      {open ? 'Hide sources' : 'Show sources'}
+    </button>
+  );
+}
+
 function TossupCard ({
   tossup,
   highlightedTossup,
@@ -541,6 +590,7 @@ function TossupCard ({
   const [revealed, setRevealed] = React.useState(false);
   const [othersOpen, setOthersOpen] = React.useState(false);
 
+  const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [boniOpen, setBoniOpen] = React.useState(false);
   const [boniLoading, setBoniLoading] = React.useState(false);
   const [boniError, setBoniError] = React.useState(null);
@@ -776,6 +826,7 @@ function TossupCard ({
           <span>{boniOpen ? 'Hide linked boni' : 'Show linked boni'}</span>
           <span className='db-boni-toggle__kbd'><kbd>B</kbd></span>
         </button>
+        {tossup.clueSources && <SourcesToggle open={sourcesOpen} onToggle={() => setSourcesOpen(prev => !prev)} />}
         <a
           className='db-card__round-cta'
           href={roundPageUrl(tossup.set.name, tossup.packet.number)}
@@ -783,6 +834,8 @@ function TossupCard ({
           Read whole round →
         </a>
       </footer>
+
+      {tossup.clueSources && <TossupSources clues={tossup.clueSources} open={sourcesOpen} />}
 
       <div className='m-reveal db-linked-boni' data-open={boniOpen ? 'true' : 'false'}>
         <div className='m-reveal__inner'>
@@ -838,6 +891,7 @@ function TossupCard ({
                       onToggleOthers={() => setBoniRevealed(prev => ({ ...prev, [`more-${idx}`]: !prev[`more-${idx}`] }))}
                       hasSearchQuery={false}
                     />
+                    <PartSources bonus={linkedBonus} part={idx} open={sourcesOpen} />
                   </div>
                 ))}
               </div>
@@ -866,6 +920,7 @@ function BonusCard ({
 }) {
   const _id = bonus._id;
   const [copied, setCopied] = React.useState(false);
+  const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [revealedParts, setRevealedParts] = React.useState({});
   const [othersOpenParts, setOthersOpenParts] = React.useState({});
 
@@ -1055,12 +1110,14 @@ function BonusCard ({
               onToggleOthers={() => setOthersOpenParts(prev => ({ ...prev, [i]: !prev[i] }))}
               hasSearchQuery={hasSearchQuery}
             />
+            <PartSources bonus={bonus} part={i} open={sourcesOpen} />
           </div>
         ))}
       </div>
 
       <footer className='db-card__foot'>
         <span className='db-card__submeta'>{bonus.parts.length} bonus parts</span>
+        {bonus.clueSources && <SourcesToggle open={sourcesOpen} onToggle={() => setSourcesOpen(prev => !prev)} />}
         <a className='db-card__round-cta' href={roundPageUrl(bonus.set.name, bonus.packet.number)}>
           Read whole round →
         </a>

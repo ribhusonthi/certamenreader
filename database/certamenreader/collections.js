@@ -4,6 +4,7 @@ const sets = certamenreader.collection('sets');
 const packets = certamenreader.collection('packets');
 const tossups = certamenreader.collection('tossups');
 const bonuses = certamenreader.collection('bonuses');
+const clueSources = certamenreader.collection('clueSources'); // tools/build-clue-sources.js
 const questionReports = certamenreader.collection('questionReports');
 
 const tossupData = accountInfo.collection('tossup-data');
@@ -23,6 +24,7 @@ export {
   packets,
   tossups,
   bonuses,
+  clueSources,
   tossupData,
   bonusData,
   questionReports
