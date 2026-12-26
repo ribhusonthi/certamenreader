@@ -1273,7 +1273,8 @@ async function recordAndRenderPP (t) {
 
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
-      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small></span>`;
+      const clue = result.clueLabel ? `<small title="How hard the clues were when you buzzed">· ${result.clueLabel}</small>` : '';
+      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}</span>`;
     } else if (result.replay) {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="You have played this question before, so it earns no PP.">replay · 0 pp</span>';
     } else if (result.ppReason === 'self-graded') {

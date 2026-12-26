@@ -1,8 +1,9 @@
 import { tossupData } from '../collections.js';
-import { tossups } from '../../certamenreader/collections.js';
+import { clueDifficulty, tossups } from '../../certamenreader/collections.js';
 import getUserId from '../get-user-id.js';
+import { buzzDifficulty, defaultProfile, difficultyLabel, usableProfile } from '../../../lib/clue-difficulty.js';
 import { computePP } from '../../../lib/performance-points.js';
-import { celerityAt, gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
+import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
 const MAX_GIVEN_ANSWER = 500;
@@ -97,14 +98,22 @@ async function recordTossupData (username, data) {
     questionText: readText
   });
 
-  // Celerity for PP comes from where the buzz landed, never more than the
-  // browser reported.
-  const ppCelerity = Math.min(newData.celerity, celerityAt(buzzpointIndex, readText) ?? 0);
+  // PP depends on how hard the clues read by then were. The buzz is placed
+  // where the browser says it landed, or later if the celerity it reported
+  // points later.
+  let buzz = null;
+  if (!ppReason) {
+    const profile = usableProfile(await clueDifficulty.findOne({ _id: tossupId }), readText) ?? defaultProfile(readText);
+    const buzzedAt = Math.max(buzzpointIndex, Math.floor((1 - newData.celerity) * readText.length));
+    buzz = buzzDifficulty(profile, buzzedAt, readText.length);
+    newData.clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
+  }
   newData.pp = ppReason
     ? 0
     : computePP({
       isCorrect,
-      celerity: ppCelerity,
+      clueDifficulty: buzz.difficulty,
+      speed: buzz.speed,
       difficulty: tossup.set?.difficulty ?? tossup.difficulty,
       packetName: tossup.packet?.name || tossup.packetName
     });
@@ -142,7 +151,7 @@ async function recordTossupData (username, data) {
   const result = await tossupData.insertOne(newData);
   // Echo PP back so the client can display "+NNN pp" without recomputing.
   // `replay` / `ppReason` let the client tell the user why PP is 0.
-  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null };
+  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, clueLabel: difficultyLabel(newData.clueDifficulty) };
 }
 
 export default recordTossupData;
