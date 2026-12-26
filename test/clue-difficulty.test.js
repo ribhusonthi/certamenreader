@@ -102,6 +102,7 @@ mocha.describe('clue difficulty', () => {
       assert.equal(clue('Which Roman author was born in Padua?'), 'born');
       assert.equal(clue('What is the genitive singular of grex?'), 'grex');
       assert.equal(clue('What English noun derives from the Latin verb “to do”?'), 'to');
+      assert.equal(clue('Give the Latin and English for the abbreviation d.s.p.'), 'd');
       assert.equal(firstClueStart('Delia and Marathus were loved by what poet?'), 0);
     });
     mocha.it('treats a buzz as a guess until the first letter of the first clue', () => {
