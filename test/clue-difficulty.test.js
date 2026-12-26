@@ -1,6 +1,6 @@
-import { constructionCount, languageKind, normalizeWord, splitClues } from '../lib/clue-text.js';
-import { buzzDifficulty, defaultProfile, difficultyLabel, textHash, usableProfile } from '../lib/clue-difficulty.js';
-import { computePP, guessLoss, isWrongBuzz, recentAccuracy, recentLosses, starsOf, totalPP, weightedTopSum } from '../lib/performance-points.js';
+import { constructionCount, firstClueStart, languageKind, normalizeWord, splitClues } from '../lib/clue-text.js';
+import { buzzDifficulty, defaultProfile, difficultyLabel, isBeforeFirstClue, textHash, usableProfile } from '../lib/clue-difficulty.js';
+import { computePP, isWrongBuzz, recentAccuracy, recentLosses, starsOf, totalPP, weightedTopSum } from '../lib/performance-points.js';
 
 import { assert } from 'chai';
 import mocha from 'mocha';
@@ -58,8 +58,6 @@ mocha.describe('clue difficulty', () => {
       assert.isFalse(isWrongBuzz({ isCorrect: true, celerity: 0.6 }));
     });
     mocha.it('takes a little for a wrong early guess, and forgets it after 100 buzzes', () => {
-      assert.equal(guessLoss(1), 5);
-      assert.equal(guessLoss(0), 0);
       assert.equal(recentLosses([0, 10, 4]), 14);
       assert.equal(recentLosses([...Array(100).fill(0), 10]), 0);
       assert.equal(totalPP([100], 1, 14), totalPP([100], 1) - 14);
@@ -97,6 +95,20 @@ mocha.describe('clue difficulty', () => {
       assert.equal(languageKind('Differentiate in meaning between nix and vix.'), 'vocab');
       assert.equal(languageKind('What English derivative of emō means "money paid to release a prisoner"?'), 'derivative');
       assert.equal(languageKind('What is the third principal part of fallō?'), 'forms');
+    });
+    mocha.it('finds where the first clue starts', () => {
+      const clue = text => text.slice(firstClueStart(text)).split(/\W/)[0];
+      assert.equal(clue('What king of Pontus initially tried to commit suicide?'), 'Pontus');
+      assert.equal(clue('Which Roman author was born in Padua?'), 'born');
+      assert.equal(clue('What is the genitive singular of grex?'), 'grex');
+      assert.equal(clue('What English noun derives from the Latin verb “to do”?'), 'to');
+      assert.equal(firstClueStart('Delia and Marathus were loved by what poet?'), 0);
+    });
+    mocha.it('treats a buzz as a guess until the first letter of the first clue', () => {
+      const p = { clueStart: 13 };
+      assert.isTrue(isBeforeFirstClue(p, 5));
+      assert.isTrue(isBeforeFirstClue(p, 13));
+      assert.isFalse(isBeforeFirstClue(p, 14));
     });
     mocha.it('counts constructions once each', () => {
       assert.equal(constructionCount('Utinam nē adīrēmus'), 2);

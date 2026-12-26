@@ -17,6 +17,8 @@
  *                      after typed answers started being stored;
  *   - before-question  a listening passage answered before its question was
  *                      read (judged on the question text saved with the row);
+ *   - before-clue      buzzed before the first clue started (a wrong one there
+ *                      loses a little instead: ppLoss);
  *   - private          a private (uploaded) set.
  * A "correct" buzz whose typed answer has no letters or digits ("." "?") was
  * the answer-checker hole: it becomes incorrect.
@@ -38,8 +40,8 @@ import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
 import { MongoClient, ObjectId } from 'mongodb';
-import { buzzDifficulty, defaultProfile, usableProfile } from '../lib/clue-difficulty.js';
-import { ACCURACY_WINDOW, computePP, guessLoss, isWrongBuzz, LOSS_WINDOW, recentAccuracy, recentLosses, totalPP } from '../lib/performance-points.js';
+import { buzzDifficulty, defaultProfile, isBeforeFirstClue, usableProfile } from '../lib/clue-difficulty.js';
+import { ACCURACY_WINDOW, computePP, GUESS_LOSS, isWrongBuzz, LOSS_WINDOW, recentAccuracy, recentLosses, totalPP } from '../lib/performance-points.js';
 import { GIVEN_ANSWER_LOGGED_SINCE, plainText, ppBlockReason } from '../lib/pp-rules.js';
 
 const args = process.argv.slice(2);
@@ -137,7 +139,7 @@ async function main () {
     const loggedAnswers = row.recordedAt && new Date(row.recordedAt) >= GIVEN_ANSWER_LOGGED_SINCE;
     const selfGraded = isCorrect && given === '' && !!loggedAnswers;
 
-    const reason = ppBlockReason({
+    let reason = ppBlockReason({
       isCorrect,
       selfGraded,
       seenBefore,
@@ -145,24 +147,31 @@ async function main () {
       buzzpointIndex: row.buzzpointIndex,
       questionText: plainText(row.questionText)
     });
+    const wrongBuzz = row.privateSet !== true && isWrongBuzz({ isCorrect, celerity: row.celerity });
+    let buzz;
+    let ppLoss;
+    if (!reason || wrongBuzz) {
+      const text = texts.get(String(row.tossup_id)) ?? plainText(row.questionText);
+      const profile = usableProfile(profiles.get(String(row.tossup_id)), text) ?? defaultProfile(text);
+      const buzzedAt = Math.floor((1 - (row.celerity || 0)) * text.length + 1e-6);
+      buzz = buzzDifficulty(profile, buzzedAt, text.length);
+      if (isBeforeFirstClue(profile, buzzedAt)) {
+        if (!wrongBuzz) reason = 'before-clue';
+        else if (!seenBefore) ppLoss = GUESS_LOSS;
+      }
+    }
     if (!latest.has(user)) latest.set(user, []);
     const buzzes = latest.get(user);
-    if (!reason || (row.privateSet !== true && isWrongBuzz({ isCorrect, celerity: row.celerity }))) {
+    if (!reason || wrongBuzz) {
       buzzes.unshift(isCorrect);
       buzzes.length = Math.min(buzzes.length, ACCURACY_WINDOW);
     }
     let pp = 0;
     let clueDifficulty;
-    let ppLoss;
-    const wrongGuess = isWrongBuzz({ isCorrect, celerity: row.celerity }) && !seenBefore && row.privateSet !== true;
-    if (!reason || wrongGuess) {
+    if (!reason) {
       const setDiff = row.set_id ? setDifficulty.get(String(row.set_id)) : undefined;
-      const text = texts.get(String(row.tossup_id)) ?? plainText(row.questionText);
-      const profile = usableProfile(profiles.get(String(row.tossup_id)), text) ?? defaultProfile(text);
-      const buzz = buzzDifficulty(profile, (1 - (row.celerity || 0)) * text.length, text.length);
-      if (wrongGuess) ppLoss = guessLoss(buzz.speed) || undefined;
-      else clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
-      pp = wrongGuess ? 0 : computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, accuracy: recentAccuracy(buzzes), difficulty: setDiff ?? row.difficulty, packetName: row.packetName });
+      clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
+      pp = computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, accuracy: recentAccuracy(buzzes), difficulty: setDiff ?? row.difficulty, packetName: row.packetName });
     }
     const label = punctuationOnly ? 'punctuation-answer' : (reason ?? 'scored');
     reasons[label] = reasons[label] || { rows: 0, ppBefore: 0 };

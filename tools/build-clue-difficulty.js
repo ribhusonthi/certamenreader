@@ -29,7 +29,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'url';
 import { MongoClient } from 'mongodb';
-import { constructionCount, languageKind, latinStems, latinWordsOf, normalizeWord, splitClues, termsOf, wordsOf } from '../lib/clue-text.js';
+import { constructionCount, firstClueStart, languageKind, latinStems, latinWordsOf, normalizeWord, splitClues, termsOf, wordsOf } from '../lib/clue-text.js';
 import { PROFILE_VERSION, textHash } from '../lib/clue-difficulty.js';
 import { passageQuestionStart } from '../lib/pp-rules.js';
 import { ensureLocalMongo, LOCAL_MONGO } from './local-mongo.js';
@@ -295,6 +295,8 @@ const round3 = x => Math.round(x * 1000) / 1000;
 const profiles = tossups.map((t, i) => {
   const { text, clues, kind, language } = measured[i];
   const len = text.length;
+  // On a passage nothing before the question itself is a clue to it.
+  const clueStart = passageQuestionStart(text) ?? firstClueStart(text);
   let points;
   let guessEnd;
   if (language) {
@@ -308,13 +310,13 @@ const profiles = tossups.map((t, i) => {
     });
     guessEnd = clues.length > 1 ? Math.min(clues[0].end, Math.round(len * 0.5)) : Math.round(len * 0.5);
   }
-  return { _id: t._id, version: PROFILE_VERSION, textHash: textHash(text), kind, guessEnd, points, updatedAt };
+  return { _id: t._id, version: PROFILE_VERSION, textHash: textHash(text), kind, clueStart, guessEnd, points, updatedAt };
 });
 
 if (FEATURES) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/clue-difficulty.jsonl`, tossups.map((t, i) => JSON.stringify({
-    id: t._id, category: t.category, level: t.difficulty, answer: answerText(t), ...measured[i], points: profiles[i].points, guessEnd: profiles[i].guessEnd
+    id: t._id, category: t.category, level: t.difficulty, answer: answerText(t), ...measured[i], points: profiles[i].points, guessEnd: profiles[i].guessEnd, clueStart: profiles[i].clueStart
   })).join('\n'));
 }
 if (!DRY) {

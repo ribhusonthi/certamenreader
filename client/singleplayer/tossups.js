@@ -1272,7 +1272,7 @@ async function recordAndRenderPP (t) {
   previous.recorded = true;
 
   if (!previous.isCorrect && result?.ppLoss > 0) {
-    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong early guess costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small></span>`;
+    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong guess before the first clue costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small></span>`;
   }
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
@@ -1282,6 +1282,8 @@ async function recordAndRenderPP (t) {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="You have played this question before, so it earns no PP.">replay · 0 pp</span>';
     } else if (result.ppReason === 'self-graded') {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="Turn on type-to-answer to earn PP.">self-graded · 0 pp</span>';
+    } else if (result.ppReason === 'before-clue') {
+      ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="Buzzes before the first clue is read are guesses, so they earn no PP.">before the first clue · 0 pp</span>';
     } else if (result.ppReason === 'before-question') {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="On a passage, buzzes before the question is read earn no PP.">before the question · 0 pp</span>';
     }

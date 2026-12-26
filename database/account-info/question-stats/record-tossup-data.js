@@ -1,8 +1,8 @@
 import { tossupData } from '../collections.js';
 import { clueDifficulty, tossups } from '../../certamenreader/collections.js';
 import getUserId from '../get-user-id.js';
-import { buzzDifficulty, defaultProfile, difficultyLabel, usableProfile } from '../../../lib/clue-difficulty.js';
-import { ACCURACY_WINDOW, computePP, guessLoss, isWrongBuzz, recentAccuracy } from '../../../lib/performance-points.js';
+import { buzzDifficulty, defaultProfile, difficultyLabel, isBeforeFirstClue, usableProfile } from '../../../lib/clue-difficulty.js';
+import { ACCURACY_WINDOW, computePP, GUESS_LOSS, isWrongBuzz, recentAccuracy } from '../../../lib/performance-points.js';
 import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
@@ -89,7 +89,7 @@ async function recordTossupData (username, data) {
   const buzzpointIndex = typeof data.buzzpointIndex === 'number' && Number.isFinite(data.buzzpointIndex)
     ? Math.floor(data.buzzpointIndex)
     : undefined;
-  const ppReason = ppBlockReason({
+  let ppReason = ppBlockReason({
     isCorrect,
     selfGraded,
     seenBefore: !!seenBefore,
@@ -103,16 +103,17 @@ async function recordTossupData (username, data) {
   // points later.
   let buzz = null;
   let accuracy = 0;
-  const wrongGuess = isWrongBuzz(newData) && !seenBefore && !isPrivateSet;
-  if (!ppReason || wrongGuess) {
+  const wrongBuzz = isWrongBuzz(newData) && !seenBefore && !isPrivateSet;
+  if (!ppReason || wrongBuzz) {
     const profile = usableProfile(await clueDifficulty.findOne({ _id: tossupId }), readText) ?? defaultProfile(readText);
     const buzzedAt = Math.max(buzzpointIndex ?? 0, Math.floor((1 - newData.celerity) * readText.length));
     buzz = buzzDifficulty(profile, buzzedAt, readText.length);
-  }
-  if (wrongGuess) {
-    // Kept apart from pp, which stays 0: the loss fades after 100 more buzzes.
-    const loss = guessLoss(buzz.speed);
-    if (loss > 0) newData.ppLoss = loss;
+    if (isBeforeFirstClue(profile, buzzedAt)) {
+      // A guess. The loss is kept apart from pp, which stays 0, and fades after
+      // 100 more buzzes.
+      if (wrongBuzz) newData.ppLoss = GUESS_LOSS;
+      else ppReason = 'before-clue';
+    }
   }
   if (!ppReason) {
     // Earlier buzzes that earned PP, and wrong ones. Replays and self-graded
