@@ -16,10 +16,12 @@
 //   - which source book has it, by Source Check's tiers;
 //   - how often the answer itself comes up;
 //   - whether it quotes Latin.
-// Language questions are scored on what they ask for: the rarest Latin word
-// (Lodge's occurrence counts and Brunel's list; a word in neither comes from
-// reading), how much there is to translate, the constructions involved, and how
-// often the same thing has been asked.
+// Language questions are scored on what they ask for:
+//   - the rarest Latin word (by Lodge's occurrence counts, Brunel's list and how
+//     often it is asked about; one that is in no list comes from reading), or
+//     for a derivative the English word being traced;
+//   - how much there is to translate and the constructions involved;
+//   - how often the same thing has been asked.
 // Scores are then ranked within each category, so 0.8 means "harder than 80% of
 // the clues in its category".
 
@@ -238,12 +240,24 @@ function measure (t, self) {
   const latin = latinWordsOf(`${text} ${answer}`, isLatin);
   // Names inside a sentence aren't vocabulary.
   const vocabulary = latin.filter(x => !/^\p{Lu}/u.test(x.raw) || latin.length <= 2);
-  const rarities = vocabulary.map(wordRarity).sort((a, b) => b - a);
+  let rarities = vocabulary.map(wordRarity).sort((a, b) => b - a);
+  let unseen = Math.min(...clues.map(c => c.unseen));
+  if (kind === 'derivative') {
+    // What makes a derivative hard is the English word being traced: whether it
+    // has come up before, and whether with this answer. It is the word in
+    // quotes, or else the most unusual one.
+    const quoted = [...termsOf([...text.matchAll(/[“"‘]([^”"’]{2,30})[”"’]/g)].map(m => m[1]).join(' '))];
+    const all = [...termsOf(`${text} ${answer}`)];
+    const keys = (quoted.length ? quoted : all).sort((a, b) => weightOf(b) - weightOf(a)).slice(0, 2);
+    const familiar = keys.map(k => Math.min(1, Math.log1p((places.get(k)?.length ?? 1) - 1) / Math.log1p(40)));
+    rarities = familiar.map(f => 1 - f).sort((a, b) => b - a);
+    const together = Math.max(0, ...keys.map(k => (places.get(k) ?? []).filter(i => related.has(i)).length));
+    unseen = 1 - Math.min(1, Math.log1p(together) / Math.log1p(STOCK_CLUE));
+  }
   const rare = rarities.length ? (rarities[0] + (rarities[1] ?? rarities[0])) / 2 : 0.4;
   const answerLength = ramp(Math.log1p(wordsOf(answer).length), Math.log1p(1), Math.log1p(9));
   const length = ramp(Math.log1p(kind === 'to-english' || kind === 'passage' ? latinWordsOf(text, isLatin).length : wordsOf(text).length),
     Math.log1p(kind === 'to-english' ? 2 : 8), Math.log1p(kind === 'passage' ? 60 : kind === 'to-english' ? 14 : 45));
-  const unseen = Math.min(...clues.map(c => c.unseen));
   const raw = w.rare * rare + w.unseen * unseen + w.length * length + w.answer * answerLength +
     w.grammar * Math.min(1, constructionCount(`${text} ${answer}`) / 2) + (KIND_SHIFT[kind] ?? 0);
   return { text, kind, clues, language: { raw, rare, unseen, length, answerLength, first: latin[0]?.end } };
