@@ -99,7 +99,7 @@ async function main () {
         _id: 1, isCorrect: 1, celerity: 1, difficulty: 1, packetName: 1,
         user_id: 1, tossup_id: 1, set_id: 1, recordedAt: 1, privateSet: 1,
         givenAnswer: 1, buzzpointIndex: 1, questionText: 1,
-        pp: 1, ppLoss: 1, clueDifficulty: 1, replay: 1, ppReason: 1, selfGraded: 1, gradedIncorrect: 1, pointValue: 1
+        pp: 1, ppLoss: 1, mods: 1, clueDifficulty: 1, replay: 1, ppReason: 1, selfGraded: 1, gradedIncorrect: 1, pointValue: 1
       }
     })
     .toArray();
@@ -171,7 +171,7 @@ async function main () {
     if (!reason) {
       const setDiff = row.set_id ? setDifficulty.get(String(row.set_id)) : undefined;
       clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
-      pp = computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, accuracy: recentAccuracy(buzzes), difficulty: setDiff ?? row.difficulty, packetName: row.packetName });
+      pp = computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, accuracy: recentAccuracy(buzzes), difficulty: setDiff ?? row.difficulty, packetName: row.packetName, mods: row.mods });
     }
     const label = punctuationOnly ? 'punctuation-answer' : (reason ?? 'scored');
     reasons[label] = reasons[label] || { rows: 0, ppBefore: 0 };

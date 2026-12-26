@@ -58,7 +58,7 @@ function renderBuzzCard (b, i) {
         <div class="profile-buzz-pp">${(b.pp ?? 0).toLocaleString()}<small> pp</small></div>
         <div class="profile-buzz-sub">
           <span class="profile-buzz-weight" title="Counts at ${(b.weightPct ?? 0).toFixed(1)}% — only your top 1,000 buzzes contribute, with each rank dropping 5%.">×${(b.weightPct ?? 0).toFixed(1)}%</span>
-          · cel ${(b.celerity ?? 0).toFixed(2)}${diff ? ` · ${escapeHtml(diff)}` : ''}
+          · cel ${(b.celerity ?? 0).toFixed(2)}${diff ? ` · ${escapeHtml(diff)}` : ''}${b.mods?.length ? ` · ${b.mods.map(m => `<span class="pp-mod" title="${escapeHtml(m.name)}">${escapeHtml(m.short)}</span>`).join(' ')}` : ''}
         </div>
       </div>
     </div>

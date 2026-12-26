@@ -132,6 +132,13 @@ let useSetMode = false;
 let setSelectionDirty = false;
 let maxPacketNumber = 24;
 let paused = false;
+
+// Mods for the tossup being read (boosts in lib/pp-mods.js). The switches are
+// read when it starts, so changing one midway can't earn a boost.
+const DOUBLE_TIME_SPEED = 70;
+const activeMods = { fading: false, quickAnswer: false };
+let slowestSpeed = 100; // lowest slider position while it was being read
+let pausedThisTossup = false;
 let questionNumber = 0; // 1-indexed within current packet
 let randomTossups = [];
 let randomTossupsRequestId = 0;
@@ -156,6 +163,7 @@ let tossupTextSplit = [];
 let tossupTotalWords = 0;
 
 const TOSSUP_ANSWER_TIMER_TENTHS = 50; // 5.0 seconds on buzz
+const QUICK_ANSWER_TENTHS = 30; // 3.0 seconds with the Quick Answer mod
 let tossupTimerInterval = null;
 let tossupTimerTenths = 0;
 let tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
@@ -295,7 +303,9 @@ const settings = (() => {
     typeToAnswer: true,
     readBoni: true,
     boniOnDrop: false,
-    hideOptions: false
+    hideOptions: false,
+    modFading: false,
+    modQuickAnswer: false
   };
   try {
     const saved = window.localStorage.getItem('singleplayer-tossup-settings');
@@ -319,6 +329,9 @@ document.getElementById('toggle-show-history').checked = Boolean(settings.showHi
 if (!settings.showHistory) document.getElementById('room-history').classList.add('d-none');
 document.getElementById('toggle-tossup-timer').checked = Boolean(settings.tossupTimer);
 document.getElementById('type-to-answer').checked = Boolean(settings.typeToAnswer);
+document.getElementById('toggle-mod-fading').checked = Boolean(settings.modFading);
+document.getElementById('toggle-mod-quick-answer').checked = Boolean(settings.modQuickAnswer);
+showDoubleTimeNote();
 document.getElementById('toggle-rebuzz').disabled = !settings.typeToAnswer;
 document.getElementById('toggle-read-boni').checked = Boolean(settings.readBoni);
 document.getElementById('toggle-boni-on-drop').checked = Boolean(settings.boniOnDrop);
@@ -466,7 +479,7 @@ function setBarPhase (nextPhase, opts = {}) {
         primaryLabel = 'Buzz';
         primaryKbd = 'Space';
         primaryDisabled = paused;
-        showPause = true;
+        showPause = !pausingIsOff();
         showSecondary = true;
         secondaryLabel = 'Skip';
         secondaryKbd = 'N';
@@ -703,11 +716,14 @@ function pauseTossupTimer () {
   tossupTimerInterval = null;
 }
 
+const answerTimerOn = () => settings.tossupTimer || activeMods.quickAnswer;
+const answerTimerLength = () => activeMods.quickAnswer ? QUICK_ANSWER_TENTHS : TOSSUP_ANSWER_TIMER_TENTHS;
+
 function runTossupTimerInterval () {
-  if (!settings.tossupTimer) return;
+  if (!answerTimerOn()) return;
   const timerEl = document.getElementById('tossup-timer');
   timerEl.classList.remove('d-none');
-  tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
+  tossupTimerMax = answerTimerLength();
   updateTossupTimerDisplay(tossupTimerTenths);
 
   const syncColor = () => {
@@ -740,11 +756,11 @@ function runTossupTimerInterval () {
 }
 
 function startAnswerTimer () {
-  if (!settings.tossupTimer) return;
+  if (!answerTimerOn()) return;
   clearInterval(tossupTimerInterval);
   tossupTimerInterval = null;
-  tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
-  tossupTimerTenths = TOSSUP_ANSWER_TIMER_TENTHS;
+  tossupTimerMax = answerTimerLength();
+  tossupTimerTenths = answerTimerLength();
   runTossupTimerInterval();
 }
 
@@ -1173,18 +1189,35 @@ async function loadNextQuestion () {
   }
 
   paused = false;
+  pausedThisTossup = false;
+  slowestSpeed = 100;
+  activeMods.fading = Boolean(settings.modFading);
+  activeMods.quickAnswer = Boolean(settings.modQuickAnswer);
+  questionEl.classList.toggle('is-fading', activeMods.fading);
   setBarPhase('reading');
   readQuestion();
 }
 
+const pausingIsOff = () => activeMods.fading || activeMods.quickAnswer;
+
+/** The mods this tossup was played with, by their names in lib/pp-mods.js. */
+function playedMods () {
+  const mods = [];
+  if (slowestSpeed >= DOUBLE_TIME_SPEED && !pausedThisTossup) mods.push('double-time');
+  if (activeMods.fading) mods.push('fading');
+  if (activeMods.quickAnswer) mods.push('quick-answer');
+  return mods;
+}
+
 function pause () {
-  if (barPhase !== 'reading') return;
+  if (barPhase !== 'reading' || pausingIsOff()) return;
   if (paused) {
     paused = false;
     setBarPhase('reading');
     readQuestion();
   } else {
     paused = true;
+    pausedThisTossup = true;
     clearTimeout(timeoutID);
     pauseTossupTimer();
     setBarPhase('reading');
@@ -1215,6 +1248,7 @@ function readQuestion () {
   const current = typing;
   const generation = readGeneration;
   const base = letterDelayMs();
+  slowestSpeed = Math.min(slowestSpeed, settings.readingSpeed ?? 50);
 
   function renderNextLetter () {
     if (currentlyBuzzing || generation !== readGeneration || typing !== current) return;
@@ -1249,6 +1283,12 @@ function readQuestion () {
   renderNextLetter();
 }
 
+/** "DT FD": the mods that raised this buzz's PP. */
+function modsHTML (mods) {
+  if (!mods?.length) return '';
+  return `<small>·</small>${mods.map(m => `<small class="pp-mod" title="${m.name}">${m.short}</small>`).join('')}`;
+}
+
 /** "total +14": how far the buzz moved the player's total PP. */
 function totalChangeHTML (change) {
   if (typeof change !== 'number') return '';
@@ -1269,7 +1309,8 @@ async function recordAndRenderPP (t) {
       previous.celerity,
       false,
       previous.isCorrect ? buzzpointIndex : undefined,
-      previous.givenAnswer
+      previous.givenAnswer,
+      playedMods()
     );
   } catch {
     // The connection dropped. The question is already graded, so carry on. It
@@ -1284,7 +1325,7 @@ async function recordAndRenderPP (t) {
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
       const clue = result.clueLabel ? `<small title="How hard the clues were when you buzzed">· ${result.clueLabel}</small>` : '';
-      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}${totalChangeHTML(result.totalChange)}</span>`;
+      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}${modsHTML(result.mods)}${totalChangeHTML(result.totalChange)}</span>`;
     } else if (result.replay) {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="You have played this question before, so it earns no PP.">replay · 0 pp</span>';
     } else if (result.ppReason === 'self-graded') {
@@ -1979,8 +2020,26 @@ document.getElementById('clear-stats').addEventListener('click', function () {
 document.getElementById('reading-speed').addEventListener('input', function () {
   settings.readingSpeed = Number(this.value);
   document.getElementById('reading-speed-display').textContent = this.value;
+  showDoubleTimeNote();
   window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
 });
+
+function showDoubleTimeNote () {
+  const note = document.getElementById('double-time-note');
+  const on = settings.readingSpeed >= DOUBLE_TIME_SPEED;
+  note.classList.toggle('is-on', on);
+  note.textContent = on
+    ? 'Double Time is on: ×1.10 PP if you buzz before the end without pausing.'
+    : `${DOUBLE_TIME_SPEED} or more turns on Double Time (×1.10 PP).`;
+}
+
+for (const [id, key] of [['toggle-mod-fading', 'modFading'], ['toggle-mod-quick-answer', 'modQuickAnswer']]) {
+  document.getElementById(id).addEventListener('click', function () {
+    this.blur();
+    settings[key] = this.checked;
+    window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
+  });
+}
 
 document.getElementById('report-current-question').addEventListener('click', function (event) {
   event.preventDefault();
@@ -2038,7 +2097,7 @@ document.getElementById('toggle-rebuzz').addEventListener('click', function () {
 document.getElementById('toggle-tossup-timer').addEventListener('click', function () {
   this.blur();
   settings.tossupTimer = this.checked;
-  if (!this.checked) stopTossupTimer();
+  if (!this.checked && !activeMods.quickAnswer) stopTossupTimer();
   window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
 });
 

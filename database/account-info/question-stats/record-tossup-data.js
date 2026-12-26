@@ -4,6 +4,7 @@ import getUserId from '../get-user-id.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, isBeforeFirstClue, usableProfile } from '../../../lib/clue-difficulty.js';
 import { ACCURACY_WINDOW, computePP, GUESS_LOSS, isWrongBuzz, recentAccuracy, totalChange } from '../../../lib/performance-points.js';
 import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
+import { countedMods, modLabels } from '../../../lib/pp-mods.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
 const MAX_GIVEN_ANSWER = 500;
@@ -28,6 +29,7 @@ const MAX_GIVEN_ANSWER = 500;
  * @param {boolean} data.multiplayer
  * @param {number} [data.buzzpointIndex]
  * @param {string} [data.givenAnswer]
+ * @param {string[]} [data.mods] - names from lib/pp-mods.js, singleplayer only
  */
 async function recordTossupData (username, data) {
   if (!data || typeof data !== 'object') {
@@ -103,11 +105,13 @@ async function recordTossupData (username, data) {
   // points later.
   let buzz = null;
   let accuracy = 0;
+  let mods = [];
   const wrongBuzz = isWrongBuzz(newData) && !seenBefore && !isPrivateSet;
   if (!ppReason || wrongBuzz) {
     const profile = usableProfile(await clueDifficulty.findOne({ _id: tossupId }), readText) ?? defaultProfile(readText);
     const buzzedAt = Math.max(buzzpointIndex ?? 0, Math.floor((1 - newData.celerity) * readText.length));
     buzz = buzzDifficulty(profile, buzzedAt, readText.length);
+    if (!newData.multiplayer) mods = countedMods(data.mods, buzzedAt < readText.length);
     if (isBeforeFirstClue(profile, buzzedAt)) {
       // A guess. The loss is kept apart from pp, which stays 0, and fades after
       // 100 more buzzes.
@@ -133,8 +137,10 @@ async function recordTossupData (username, data) {
       speed: buzz.speed,
       accuracy,
       difficulty: tossup.set?.difficulty ?? tossup.difficulty,
-      packetName: tossup.packet?.name || tossup.packetName
+      packetName: tossup.packet?.name || tossup.packetName,
+      mods
     });
+  if (newData.pp > 0 && mods.length) newData.mods = mods;
   let change = 0;
   if (newData.pp > 0 || newData.ppLoss > 0) {
     const counted = await tossupData.find(
@@ -177,7 +183,7 @@ async function recordTossupData (username, data) {
   const result = await tossupData.insertOne(newData);
   // Echo PP back so the client can display "+NNN pp" without recomputing.
   // `replay` / `ppReason` let the client tell the user why PP is 0.
-  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, ppLoss: newData.ppLoss ?? 0, totalChange: change, clueLabel: difficultyLabel(newData.clueDifficulty) };
+  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, ppLoss: newData.ppLoss ?? 0, totalChange: change, mods: modLabels(newData.mods), clueLabel: difficultyLabel(newData.clueDifficulty) };
 }
 
 export default recordTossupData;

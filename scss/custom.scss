@@ -743,6 +743,10 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
     animation: letterFadeIn 0.12s ease-out both;
 }
 
+.is-fading { user-select: none; }
+.is-fading .letter-token { animation: letterFadeIn 0.12s ease-out both, letterFadeOut 0.6s ease-in 2.4s forwards; }
+@keyframes letterFadeOut { to { opacity: 0; } }
+
 .word-token {
     display: inline;
     animation: letterFadeIn 0.18s ease-out both;
@@ -3115,6 +3119,9 @@ body:not(.account-nav-ready) #login-link {
     color: var(--ink-muted);
     font-family: var(--font-sans);
 }
+.mod-note { margin: 0.5rem 0 0; font-family: var(--font-sans); font-size: 0.8rem; line-height: 1.4; color: var(--ink-muted); }
+.mod-note.is-on { color: var(--accent); }
+.toggle-row small { margin-left: 0.35rem; color: var(--ink-muted); }
 .slider-row .slider-label .v {
     color: var(--ink);
     font-size: 0.78rem;
@@ -5363,6 +5370,7 @@ a.ed-level-chip { text-decoration: none; }
 /* PP popup on the reader resolution block */
 .pp-pop {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
     padding: 0.18rem 0.55rem;
@@ -5376,6 +5384,7 @@ a.ed-level-chip { text-decoration: none; }
     letter-spacing: 0.04em;
     margin-left: 0.6rem;
 }
+.pp-mod { cursor: help; border-bottom: 1px dotted currentcolor; }
 .pp-pop small { font-weight: 400; opacity: 0.75; margin-left: 2px; }
 .pp-pop small.pp-pop-total { font-weight: 600; opacity: 1; }
 .pp-pop.pp-pop-loss {
