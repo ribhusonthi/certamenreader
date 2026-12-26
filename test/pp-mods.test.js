@@ -5,16 +5,16 @@ import { assert } from 'chai';
 import mocha from 'mocha';
 
 mocha.describe('PP mods', () => {
-  const all = ['double-time', 'fading', 'quick-answer'];
+  const all = ['double-time', 'highlight', 'quick-answer'];
   const buzz = { isCorrect: true, clueDifficulty: 1, speed: 1, accuracy: 1, difficulty: 10, packetName: 'Finals' };
 
   mocha.it('ignores names it does not know, repeats and anything that is not a list', () => {
-    assert.deepEqual(countedMods(['fading', 'fading', 'constructor', 7], true), ['fading']);
-    assert.deepEqual(countedMods('fading', true), []);
+    assert.deepEqual(countedMods(['highlight', 'highlight', 'constructor', 7], true), ['highlight']);
+    assert.deepEqual(countedMods('highlight', true), []);
     assert.deepEqual(countedMods(undefined, true), []);
   });
   mocha.it('counts Double Time only before the end of the question', () => {
-    assert.deepEqual(countedMods(all, false), ['fading', 'quick-answer']);
+    assert.deepEqual(countedMods(all, false), ['highlight', 'quick-answer']);
     assert.deepEqual(countedMods(all, true), all);
   });
   mocha.it('multiplies the boosts together', () => {

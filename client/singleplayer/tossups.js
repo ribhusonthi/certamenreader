@@ -136,9 +136,12 @@ let paused = false;
 // Mods for the tossup being read (boosts in lib/pp-mods.js). The switches are
 // read when it starts, so changing one midway can't earn a boost.
 const DOUBLE_TIME_SPEED = 70;
-const activeMods = { fading: false, quickAnswer: false };
+const activeMods = { highlight: false, quickAnswer: false };
 let slowestSpeed = 100; // lowest slider position while it was being read
 let pausedThisTossup = false;
+// Highlight shows this many words at a time: enough to read at full speed.
+const HIGHLIGHT_WORDS = 3;
+let highlightedWords = []; // the letters of each word still showing
 let questionNumber = 0; // 1-indexed within current packet
 let randomTossups = [];
 let randomTossupsRequestId = 0;
@@ -304,7 +307,7 @@ const settings = (() => {
     readBoni: true,
     boniOnDrop: false,
     hideOptions: false,
-    modFading: false,
+    modHighlight: false,
     modQuickAnswer: false
   };
   try {
@@ -329,7 +332,7 @@ document.getElementById('toggle-show-history').checked = Boolean(settings.showHi
 if (!settings.showHistory) document.getElementById('room-history').classList.add('d-none');
 document.getElementById('toggle-tossup-timer').checked = Boolean(settings.tossupTimer);
 document.getElementById('type-to-answer').checked = Boolean(settings.typeToAnswer);
-document.getElementById('toggle-mod-fading').checked = Boolean(settings.modFading);
+document.getElementById('toggle-mod-highlight').checked = Boolean(settings.modHighlight);
 document.getElementById('toggle-mod-quick-answer').checked = Boolean(settings.modQuickAnswer);
 showDoubleTimeNote();
 document.getElementById('toggle-rebuzz').disabled = !settings.typeToAnswer;
@@ -1191,20 +1194,21 @@ async function loadNextQuestion () {
   paused = false;
   pausedThisTossup = false;
   slowestSpeed = 100;
-  activeMods.fading = Boolean(settings.modFading);
+  activeMods.highlight = Boolean(settings.modHighlight);
   activeMods.quickAnswer = Boolean(settings.modQuickAnswer);
-  questionEl.classList.toggle('is-fading', activeMods.fading);
+  highlightedWords = [];
+  questionEl.classList.toggle('is-highlighting', activeMods.highlight);
   setBarPhase('reading');
   readQuestion();
 }
 
-const pausingIsOff = () => activeMods.fading || activeMods.quickAnswer;
+const pausingIsOff = () => activeMods.highlight || activeMods.quickAnswer;
 
 /** The mods this tossup was played with, by their names in lib/pp-mods.js. */
 function playedMods () {
   const mods = [];
   if (slowestSpeed >= DOUBLE_TIME_SPEED && !pausedThisTossup) mods.push('double-time');
-  if (activeMods.fading) mods.push('fading');
+  if (activeMods.highlight) mods.push('highlight');
   if (activeMods.quickAnswer) mods.push('quick-answer');
   return mods;
 }
@@ -1243,6 +1247,12 @@ function readQuestion () {
     const word = tossupTextSplit.shift();
     updateCelerity();
     typing = { word, chars: (word + ' ').split(''), index: 0 };
+    if (activeMods.highlight) {
+      highlightedWords.push([]);
+      if (highlightedWords.length > HIGHLIGHT_WORDS) {
+        for (const letter of highlightedWords.shift()) letter.classList.add('is-past');
+      }
+    }
   }
 
   const current = typing;
@@ -1275,6 +1285,7 @@ function readQuestion () {
     span.className = 'letter-token';
     span.textContent = current.chars[current.index];
     questionEl.appendChild(span);
+    if (activeMods.highlight) highlightedWords.at(-1).push(span);
     current.index++;
 
     timeoutID = window.setTimeout(renderNextLetter, base);
@@ -1283,7 +1294,7 @@ function readQuestion () {
   renderNextLetter();
 }
 
-/** "DT FD": the mods that raised this buzz's PP. */
+/** "DT HL": the mods that raised this buzz's PP. */
 function modsHTML (mods) {
   if (!mods?.length) return '';
   return `<small>·</small>${mods.map(m => `<small class="pp-mod" title="${m.name}">${m.short}</small>`).join('')}`;
@@ -1388,6 +1399,7 @@ async function revealQuestion ({ verdict = '', recordNow = true, awaitSelfGrade 
     ? insertTokensIntoHTML(t.question, t.question_sanitized, [[buzzpointIndex]], [` ${buzzChip} `])
     : t.question;
   questionEl.innerHTML = renderedHtml;
+  questionEl.classList.remove('is-highlighting');
 
   answerEl.innerHTML = 'ANSWER: ' + formatAnswerList(t.answer, t.acceptedAnswers, t.matchedAnswerIndex);
   answerCardEl.dataset.verdict = verdict;
@@ -2033,7 +2045,7 @@ function showDoubleTimeNote () {
     : `${DOUBLE_TIME_SPEED} or more turns on Double Time (×1.10 PP).`;
 }
 
-for (const [id, key] of [['toggle-mod-fading', 'modFading'], ['toggle-mod-quick-answer', 'modQuickAnswer']]) {
+for (const [id, key] of [['toggle-mod-highlight', 'modHighlight'], ['toggle-mod-quick-answer', 'modQuickAnswer']]) {
   document.getElementById(id).addEventListener('click', function () {
     this.blur();
     settings[key] = this.checked;

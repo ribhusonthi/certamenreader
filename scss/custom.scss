@@ -743,9 +743,10 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
     animation: letterFadeIn 0.12s ease-out both;
 }
 
-.is-fading { user-select: none; }
-.is-fading .letter-token { animation: letterFadeIn 0.12s ease-out both, letterFadeOut 0.6s ease-in 2.4s forwards; }
-@keyframes letterFadeOut { to { opacity: 0; } }
+/* Highlight mod: words already read are hidden at once, but keep their place. */
+.is-highlighting { user-select: none; }
+.is-highlighting .letter-token { animation: none; background: var(--accent-soft); }
+.is-highlighting .letter-token.is-past { opacity: 0; }
 
 .word-token {
     display: inline;
