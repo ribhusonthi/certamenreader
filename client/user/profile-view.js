@@ -58,10 +58,12 @@ export function profileCard ({ user, stats, history, rankHistory, clues, categor
   ];
   const graph = history.peak
     ? `
-          <div class="m-segmented profile-graph-tabs" id="graph-tabs" role="tablist" aria-label="Graph">
-            ${rankHistory.length ? '<button type="button" role="tab" class="m-segmented__btn is-active" data-value="rank" aria-selected="true">Rank</button>' : ''}
-            <button type="button" role="tab" class="m-segmented__btn${rankHistory.length ? '' : ' is-active'}" data-value="pp" aria-selected="${!rankHistory.length}">PP</button>
-          </div>
+          ${rankHistory.length
+    ? `<div class="m-segmented profile-graph-tabs" id="graph-tabs" role="tablist" aria-label="Graph">
+            <button type="button" role="tab" class="m-segmented__btn is-active" data-value="rank" aria-selected="true">Rank</button>
+            <button type="button" role="tab" class="m-segmented__btn" data-value="pp" aria-selected="false">PP</button>
+          </div>`
+    : ''}
           <div class="profile-graph"><canvas id="profile-chart" role="img"></canvas></div>`
     : '<p class="profile-none">No PP yet.</p>';
 
@@ -114,7 +116,7 @@ export async function drawGraph ({ history, rankHistory, stats }) {
   } catch (_err) {
     // Without the graph library the numbers still show.
     canvas.parentElement.remove();
-    document.getElementById('graph-tabs').remove();
+    document.getElementById('graph-tabs')?.remove();
     return;
   }
   let chart;
