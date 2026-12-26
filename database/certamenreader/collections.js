@@ -5,6 +5,8 @@ const packets = certamenreader.collection('packets');
 const tossups = certamenreader.collection('tossups');
 const bonuses = certamenreader.collection('bonuses');
 const questionReports = certamenreader.collection('questionReports');
+// How hard each tossup's clues are, for PP. Written by tools/build-clue-difficulty.js.
+const clueDifficulty = certamenreader.collection('clueDifficulty');
 
 const tossupData = accountInfo.collection('tossup-data');
 const bonusData = accountInfo.collection('bonus-data');
@@ -25,5 +27,6 @@ export {
   bonuses,
   tossupData,
   bonusData,
-  questionReports
+  questionReports,
+  clueDifficulty
 };

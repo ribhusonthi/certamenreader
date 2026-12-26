@@ -1,4 +1,5 @@
 import { avatarHTML } from '../utilities/avatar.js';
+import { createChart } from './stats/line-chart.js';
 import { clearLoadingTimer, renderLoadError, renderLoading } from '../utilities/motion.js';
 
 function escapeHtml (s) {
@@ -56,12 +57,52 @@ function renderBuzzCard (b, i) {
       <div class="profile-buzz-stats">
         <div class="profile-buzz-pp">${(b.pp ?? 0).toLocaleString()}<small> pp</small></div>
         <div class="profile-buzz-sub">
-          <span class="profile-buzz-weight" title="Counts at ${(b.weightPct ?? 0).toFixed(1)}% — only your top 100 buzzes contribute, with each rank dropping 5%.">×${(b.weightPct ?? 0).toFixed(1)}%</span>
-          · cel ${(b.celerity ?? 0).toFixed(2)}${diff ? ` · ${escapeHtml(diff)}` : ''}
+          <span class="profile-buzz-weight" title="Counts at ${(b.weightPct ?? 0).toFixed(1)}% — only your top 1,000 buzzes contribute, with each rank dropping 5%.">×${(b.weightPct ?? 0).toFixed(1)}%</span>
+          · cel ${(b.celerity ?? 0).toFixed(2)}${diff ? ` · ${escapeHtml(diff)}` : ''}${b.mods?.length ? ` · ${b.mods.map(m => `<span class="pp-mod" title="${escapeHtml(m.name)}">${escapeHtml(m.short)}</span>`).join(' ')}` : ''}
         </div>
       </div>
     </div>
   `;
+}
+
+const longDate = day => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+function renderHistory ({ peak }, current) {
+  if (!peak) return '';
+  const label = `Total PP by day. Now ${current.toLocaleString()}, all-time peak ${peak.pp.toLocaleString()} on ${longDate(peak.day)}.`;
+  return `
+      <section class="profile-section">
+        <div class="profile-section-hdr"><span>PP over time</span><span class="profile-section-sub">all-time peak ${peak.pp.toLocaleString()} pp, ${escapeHtml(longDate(peak.day))}</span></div>
+        <div class="stats-chart__plot"><canvas id="chart-pp" role="img" aria-label="${escapeHtml(label)}"></canvas></div>
+      </section>`;
+}
+
+function drawHistory ({ days, peak }) {
+  // The graph library comes from another site; without it the peak still shows.
+  if (!peak || !window.Chart) return;
+  const chart = createChart({ id: 'chart-pp', series: [{ label: 'Total PP' }, { label: 'All-time peak', reference: true }] });
+  chart.data.labels = days.map(d => d.day);
+  chart.data.datasets[0].data = days.map(d => d.pp);
+  chart.data.datasets[1].data = days.map(() => peak.pp);
+  chart.update();
+}
+
+function renderCategories (categories) {
+  const top = Math.max(...categories.map(c => c.pp));
+  if (!(top > 0)) return '';
+  const rows = categories.map(({ category, pp, buzzes }) => `
+          <li class="profile-cat">
+            <span class="cat-badge" data-cat="${escapeHtml(category)}">${escapeHtml(category)}</span>
+            <span class="profile-cat-track"><span class="profile-cat-bar" data-cat="${escapeHtml(category)}" style="width: ${(100 * pp / top).toFixed(1)}%"></span></span>
+            <span class="profile-cat-pp">${pp.toLocaleString()}<small> pp</small></span>
+            <span class="profile-cat-n">${buzzes.toLocaleString()} ${buzzes === 1 ? 'buzz' : 'buzzes'}</span>
+          </li>`).join('');
+  return `
+      <section class="profile-section">
+        <div class="profile-section-hdr"><span>PP by category</span><span class="profile-section-sub">each scored on its own</span></div>
+        <ul class="profile-cats">${rows}
+        </ul>
+      </section>`;
 }
 
 async function loadProfile () {
@@ -89,7 +130,7 @@ async function loadProfile () {
 
     if (!resp.ok) throw new Error(`profile ${resp.status}`);
 
-    const { user, stats, topBuzzes = [] } = await resp.json();
+    const { user, stats, history, categories, topBuzzes = [] } = await resp.json();
     const display = user.username;
     document.title = `${display} — Profile — Certamen Reader`;
     const joined = user.joined
@@ -137,12 +178,15 @@ async function loadProfile () {
           <div class="l">Avg celerity</div>
         </div>
       </section>
+${renderHistory(history, stats.totalPP)}
+${renderCategories(categories)}
 
       <section class="profile-section">
         <div class="profile-section-hdr"><span>Best buzzes</span><span class="profile-section-sub">ranked by PP earned</span></div>
         <div class="profile-buzzes">${topRows}</div>
       </section>
     `;
+    drawHistory(history);
   } catch (_err) {
     renderLoadError(root, {
       title: 'Could not load profile',

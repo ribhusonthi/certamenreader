@@ -1,7 +1,9 @@
 import { tossupData, users } from './collections.js';
 import {
-  weightedTopSum, activityBonus, PP_TOP_N, PP_WEIGHT_DECAY
+  weightedTopSum, activityBonus, recentLosses, PP_TOP_N, PP_WEIGHT_DECAY
 } from '../../lib/performance-points.js';
+import { ppByCategory, ppHistory } from '../../lib/pp-history.js';
+import { modLabels } from '../../lib/pp-mods.js';
 import { isHidden } from '../../lib/player-bans.js';
 import getSetList from '../certamenreader/get-set-list.js';
 
@@ -27,15 +29,17 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
   // A banned player's profile is hidden from everyone but themself.
   if (isHidden(user) && viewerUsername !== user.username) return null;
 
-  // Pull every PP-bearing buzz, sorted desc. The math is small enough to do in
+  // Pull every buzz that earned or lost PP, oldest first. The math is small enough to do in
   // JS, and giving the client per-buzz weighted contributions makes the
   // weighting transparent on the profile.
   const buzzesQuery = tossupData.find(
-    { user_id: user._id, pp: { $gt: 0 } },
+    { user_id: user._id, $or: [{ pp: { $gt: 0 } }, { ppLoss: { $gt: 0 } }] },
     {
       projection: {
         _id: 1,
         pp: 1,
+        ppLoss: 1,
+        mods: 1,
         celerity: 1,
         difficulty: 1,
         category: 1,
@@ -47,17 +51,22 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
         recordedAt: 1
       }
     }
-  ).sort({ pp: -1, recordedAt: -1 }).toArray();
+  ).toArray();
 
-  const [allBuzzes, seen, { setList }] = await Promise.all([
+  const [ppBuzzes, seen, { setList }] = await Promise.all([
     buzzesQuery,
     tossupData.countDocuments({ user_id: user._id }),
     getSetList(viewerUsername)
   ]);
+  // A few of the oldest buzzes have no date of their own, but their id holds one.
+  for (const b of ppBuzzes) b.recordedAt ??= b._id.getTimestamp();
+  ppBuzzes.sort((x, y) => x.recordedAt - y.recordedAt);
+  const allBuzzes = ppBuzzes.filter(b => b.pp > 0).sort((a, b) => b.pp - a.pp || b.recordedAt - a.recordedAt);
   const correctBuzzes = allBuzzes.length;
   const ppList = allBuzzes.map(b => b.pp);
   const weightedPP = weightedTopSum(ppList);
   const bonusPP = activityBonus(correctBuzzes);
+  const lostPP = recentLosses(ppBuzzes.map(b => b.ppLoss || 0).reverse());
   const bestPP = correctBuzzes ? Math.round(allBuzzes[0].pp) : 0;
   const avgCelerity = correctBuzzes
     ? allBuzzes.reduce((s, b) => s + (b.celerity || 0), 0) / correctBuzzes
@@ -79,6 +88,7 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
       celerity: b.celerity,
       difficulty: b.difficulty,
       category: b.category,
+      mods: modLabels(b.mods),
       setName: visible ? b.setName : null,
       packetName: visible ? b.packetName : null,
       questionNumber: visible ? b.questionNumber : null,
@@ -99,14 +109,17 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
       isViewer: viewerUsername === user.username
     },
     stats: {
-      totalPP: weightedPP + bonusPP,
+      totalPP: Math.max(0, weightedPP + bonusPP - lostPP),
       weightedPP,
       bonusPP,
+      lostPP,
       correctBuzzes,
       seen,
       bestPP,
       avgCelerity: Math.round(avgCelerity * 1000) / 1000
     },
+    history: ppHistory(ppBuzzes),
+    categories: ppByCategory(ppBuzzes),
     topBuzzes
   };
 }

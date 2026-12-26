@@ -132,6 +132,17 @@ let useSetMode = false;
 let setSelectionDirty = false;
 let maxPacketNumber = 24;
 let paused = false;
+
+// Mods for the tossup being read (boosts in lib/pp-mods.js). The switches are
+// read when it starts, so changing one midway can't earn a boost.
+const DOUBLE_TIME_SPEED = 70;
+const activeMods = { highlight: false, quickAnswer: false };
+let slowestSpeed = 100; // lowest slider position while it was being read
+let pausedThisTossup = false;
+// Highlight shows each word for as long as it takes to read out, but at least
+// this long, so short words can be seen at high speeds.
+const MIN_WORD_MS = 120;
+let highlightedWord = null;
 let questionNumber = 0; // 1-indexed within current packet
 let randomTossups = [];
 let randomTossupsRequestId = 0;
@@ -156,6 +167,7 @@ let tossupTextSplit = [];
 let tossupTotalWords = 0;
 
 const TOSSUP_ANSWER_TIMER_TENTHS = 50; // 5.0 seconds on buzz
+const QUICK_ANSWER_TENTHS = 30; // 3.0 seconds with the Quick Answer mod
 let tossupTimerInterval = null;
 let tossupTimerTenths = 0;
 let tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
@@ -295,7 +307,9 @@ const settings = (() => {
     typeToAnswer: true,
     readBoni: true,
     boniOnDrop: false,
-    hideOptions: false
+    hideOptions: false,
+    modHighlight: false,
+    modQuickAnswer: false
   };
   try {
     const saved = window.localStorage.getItem('singleplayer-tossup-settings');
@@ -319,6 +333,9 @@ document.getElementById('toggle-show-history').checked = Boolean(settings.showHi
 if (!settings.showHistory) document.getElementById('room-history').classList.add('d-none');
 document.getElementById('toggle-tossup-timer').checked = Boolean(settings.tossupTimer);
 document.getElementById('type-to-answer').checked = Boolean(settings.typeToAnswer);
+document.getElementById('toggle-mod-highlight').checked = Boolean(settings.modHighlight);
+document.getElementById('toggle-mod-quick-answer').checked = Boolean(settings.modQuickAnswer);
+showDoubleTimeNote();
 document.getElementById('toggle-rebuzz').disabled = !settings.typeToAnswer;
 document.getElementById('toggle-read-boni').checked = Boolean(settings.readBoni);
 document.getElementById('toggle-boni-on-drop').checked = Boolean(settings.boniOnDrop);
@@ -466,7 +483,7 @@ function setBarPhase (nextPhase, opts = {}) {
         primaryLabel = 'Buzz';
         primaryKbd = 'Space';
         primaryDisabled = paused;
-        showPause = true;
+        showPause = !pausingIsOff();
         showSecondary = true;
         secondaryLabel = 'Skip';
         secondaryKbd = 'N';
@@ -703,11 +720,14 @@ function pauseTossupTimer () {
   tossupTimerInterval = null;
 }
 
+const answerTimerOn = () => settings.tossupTimer || activeMods.quickAnswer;
+const answerTimerLength = () => activeMods.quickAnswer ? QUICK_ANSWER_TENTHS : TOSSUP_ANSWER_TIMER_TENTHS;
+
 function runTossupTimerInterval () {
-  if (!settings.tossupTimer) return;
+  if (!answerTimerOn()) return;
   const timerEl = document.getElementById('tossup-timer');
   timerEl.classList.remove('d-none');
-  tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
+  tossupTimerMax = answerTimerLength();
   updateTossupTimerDisplay(tossupTimerTenths);
 
   const syncColor = () => {
@@ -740,11 +760,11 @@ function runTossupTimerInterval () {
 }
 
 function startAnswerTimer () {
-  if (!settings.tossupTimer) return;
+  if (!answerTimerOn()) return;
   clearInterval(tossupTimerInterval);
   tossupTimerInterval = null;
-  tossupTimerMax = TOSSUP_ANSWER_TIMER_TENTHS;
-  tossupTimerTenths = TOSSUP_ANSWER_TIMER_TENTHS;
+  tossupTimerMax = answerTimerLength();
+  tossupTimerTenths = answerTimerLength();
   runTossupTimerInterval();
 }
 
@@ -1173,18 +1193,36 @@ async function loadNextQuestion () {
   }
 
   paused = false;
+  pausedThisTossup = false;
+  slowestSpeed = 100;
+  activeMods.highlight = Boolean(settings.modHighlight);
+  activeMods.quickAnswer = Boolean(settings.modQuickAnswer);
+  highlightedWord = null;
+  questionEl.classList.toggle('is-highlighting', activeMods.highlight);
   setBarPhase('reading');
   readQuestion();
 }
 
+const pausingIsOff = () => activeMods.highlight || activeMods.quickAnswer;
+
+/** The mods this tossup was played with, by their names in lib/pp-mods.js. */
+function playedMods () {
+  const mods = [];
+  if (slowestSpeed >= DOUBLE_TIME_SPEED && !pausedThisTossup) mods.push('double-time');
+  if (activeMods.highlight) mods.push('highlight');
+  if (activeMods.quickAnswer) mods.push('quick-answer');
+  return mods;
+}
+
 function pause () {
-  if (barPhase !== 'reading') return;
+  if (barPhase !== 'reading' || pausingIsOff()) return;
   if (paused) {
     paused = false;
     setBarPhase('reading');
     readQuestion();
   } else {
     paused = true;
+    pausedThisTossup = true;
     clearTimeout(timeoutID);
     pauseTossupTimer();
     setBarPhase('reading');
@@ -1202,6 +1240,7 @@ function readQuestion () {
   if (currentlyBuzzing) return;
 
   if (!typing || typing.index >= typing.chars.length) {
+    highlightedWord?.classList.add('is-past');
     if (tossupTextSplit.length === 0) {
       typing = null;
       pauseBtn.disabled = true;
@@ -1215,6 +1254,7 @@ function readQuestion () {
   const current = typing;
   const generation = readGeneration;
   const base = letterDelayMs();
+  slowestSpeed = Math.min(slowestSpeed, settings.readingSpeed ?? 50);
 
   function renderNextLetter () {
     if (currentlyBuzzing || generation !== readGeneration || typing !== current) return;
@@ -1239,14 +1279,36 @@ function readQuestion () {
 
     const span = document.createElement('span');
     span.className = 'letter-token';
-    span.textContent = current.chars[current.index];
     questionEl.appendChild(span);
+    if (activeMods.highlight) {
+      // The word shows whole, for the time its letters would have taken.
+      span.textContent = current.word;
+      questionEl.appendChild(document.createTextNode(' '));
+      highlightedWord = span;
+      current.index = current.chars.length;
+      timeoutID = window.setTimeout(renderNextLetter, Math.max(MIN_WORD_MS, base * current.chars.length));
+      return;
+    }
+    span.textContent = current.chars[current.index];
     current.index++;
 
     timeoutID = window.setTimeout(renderNextLetter, base);
   }
 
   renderNextLetter();
+}
+
+/** "DT HL": the mods that raised this buzz's PP. */
+function modsHTML (mods) {
+  if (!mods?.length) return '';
+  return `<small>·</small>${mods.map(m => `<small class="pp-mod" title="${m.name}">${m.short}</small>`).join('')}`;
+}
+
+/** "total +14": how far the buzz moved the player's total PP. */
+function totalChangeHTML (change) {
+  if (typeof change !== 'number') return '';
+  const sign = change < 0 ? '−' : '+';
+  return `<small class="pp-pop-total" title="How much your total PP changed. Your best buzzes count the most, so most buzzes add less than they earn.">· total ${sign}${Math.abs(change).toLocaleString()}</small>`;
 }
 
 // ── Smooth Single-Pass Answer Reveal ────────────────────────────────────────
@@ -1262,7 +1324,8 @@ async function recordAndRenderPP (t) {
       previous.celerity,
       false,
       previous.isCorrect ? buzzpointIndex : undefined,
-      previous.givenAnswer
+      previous.givenAnswer,
+      playedMods()
     );
   } catch {
     // The connection dropped. The question is already graded, so carry on. It
@@ -1271,13 +1334,19 @@ async function recordAndRenderPP (t) {
   }
   previous.recorded = true;
 
+  if (!previous.isCorrect && result?.ppLoss > 0) {
+    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong guess before the first clue costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small>${totalChangeHTML(result.totalChange)}</span>`;
+  }
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
-      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small></span>`;
+      const clue = result.clueLabel ? `<small title="How hard the clues were when you buzzed">· ${result.clueLabel}</small>` : '';
+      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}${modsHTML(result.mods)}${totalChangeHTML(result.totalChange)}</span>`;
     } else if (result.replay) {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="You have played this question before, so it earns no PP.">replay · 0 pp</span>';
     } else if (result.ppReason === 'self-graded') {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="Turn on type-to-answer to earn PP.">self-graded · 0 pp</span>';
+    } else if (result.ppReason === 'before-clue') {
+      ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="Buzzes before the first clue is read are guesses, so they earn no PP.">before the first clue · 0 pp</span>';
     } else if (result.ppReason === 'before-question') {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="On a passage, buzzes before the question is read earn no PP.">before the question · 0 pp</span>';
     }
@@ -1334,6 +1403,7 @@ async function revealQuestion ({ verdict = '', recordNow = true, awaitSelfGrade 
     ? insertTokensIntoHTML(t.question, t.question_sanitized, [[buzzpointIndex]], [` ${buzzChip} `])
     : t.question;
   questionEl.innerHTML = renderedHtml;
+  questionEl.classList.remove('is-highlighting');
 
   answerEl.innerHTML = 'ANSWER: ' + formatAnswerList(t.answer, t.acceptedAnswers, t.matchedAnswerIndex);
   answerCardEl.dataset.verdict = verdict;
@@ -1966,8 +2036,26 @@ document.getElementById('clear-stats').addEventListener('click', function () {
 document.getElementById('reading-speed').addEventListener('input', function () {
   settings.readingSpeed = Number(this.value);
   document.getElementById('reading-speed-display').textContent = this.value;
+  showDoubleTimeNote();
   window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
 });
+
+function showDoubleTimeNote () {
+  const note = document.getElementById('double-time-note');
+  const on = settings.readingSpeed >= DOUBLE_TIME_SPEED;
+  note.classList.toggle('is-on', on);
+  note.textContent = on
+    ? 'Double Time is on: ×1.10 PP if you buzz before the end without pausing.'
+    : `${DOUBLE_TIME_SPEED} or more turns on Double Time (×1.10 PP).`;
+}
+
+for (const [id, key] of [['toggle-mod-highlight', 'modHighlight'], ['toggle-mod-quick-answer', 'modQuickAnswer']]) {
+  document.getElementById(id).addEventListener('click', function () {
+    this.blur();
+    settings[key] = this.checked;
+    window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
+  });
+}
 
 document.getElementById('report-current-question').addEventListener('click', function (event) {
   event.preventDefault();
@@ -2025,7 +2113,7 @@ document.getElementById('toggle-rebuzz').addEventListener('click', function () {
 document.getElementById('toggle-tossup-timer').addEventListener('click', function () {
   this.blur();
   settings.tossupTimer = this.checked;
-  if (!this.checked) stopTossupTimer();
+  if (!this.checked && !activeMods.quickAnswer) stopTossupTimer();
   window.localStorage.setItem('singleplayer-tossup-settings', JSON.stringify(settings));
 });
 

@@ -743,6 +743,11 @@ h1, h2, h3, h4, h5, h6, .navbar-brand {
     animation: letterFadeIn 0.12s ease-out both;
 }
 
+/* Highlight mod: words already read are hidden at once, but keep their place. */
+.is-highlighting { user-select: none; }
+.is-highlighting .letter-token { animation: none; background: var(--accent-soft); }
+.is-highlighting .letter-token.is-past { opacity: 0; }
+
 .word-token {
     display: inline;
     animation: letterFadeIn 0.18s ease-out both;
@@ -3115,6 +3120,9 @@ body:not(.account-nav-ready) #login-link {
     color: var(--ink-muted);
     font-family: var(--font-sans);
 }
+.mod-note { margin: 0.5rem 0 0; font-family: var(--font-sans); font-size: 0.8rem; line-height: 1.4; color: var(--ink-muted); }
+.mod-note.is-on { color: var(--accent); }
+.toggle-row small { margin-left: 0.35rem; color: var(--ink-muted); }
 .slider-row .slider-label .v {
     color: var(--ink);
     font-size: 0.78rem;
@@ -5249,6 +5257,7 @@ a.ed-level-chip { text-decoration: none; }
 .profile-stat[data-accent="pp"] .v { color: var(--accent); }
 
 .profile-section { margin-top: 0.5rem; }
+.profile-section + .profile-section { margin-top: 1.6rem; }
 .profile-section-hdr {
     display: flex;
     justify-content: space-between;
@@ -5264,6 +5273,25 @@ a.ed-level-chip { text-decoration: none; }
     font-weight: 600;
 }
 .profile-section-hdr .profile-section-sub { color: var(--ink-muted); letter-spacing: 0; text-transform: none; font-size: 0.74rem; }
+
+.profile-cats { list-style: none; margin: 0; padding: 0; font-family: var(--font-sans); }
+.profile-cat {
+    display: grid;
+    grid-template-columns: 9rem 1fr 5rem 6rem;
+    gap: 1rem;
+    align-items: center;
+    padding: 0.4rem 0;
+}
+.profile-cat-track { height: 8px; }
+.profile-cat-bar { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--ink-muted); }
+.profile-cat-bar[data-cat="Mythology"] { background: var(--c-mythology); }
+.profile-cat-bar[data-cat="Roman History"] { background: var(--c-roman-history); }
+.profile-cat-bar[data-cat="Latin Literature"] { background: var(--c-latin-literature); }
+.profile-cat-bar[data-cat="Language"] { background: var(--c-language); }
+.profile-cat-bar[data-cat="Culture"] { background: var(--c-culture); }
+.profile-cat-pp { text-align: right; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.profile-cat-pp small { font-weight: 400; color: var(--ink-muted); }
+.profile-cat-n { text-align: right; font-size: 0.8rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 .profile-buzzes { display: flex; flex-direction: column; gap: 0.5rem; }
 .profile-buzz {
@@ -5334,6 +5362,8 @@ a.ed-level-chip { text-decoration: none; }
 
 @media (max-width: 720px) {
     .profile-stats { grid-template-columns: repeat(2, 1fr); }
+    .profile-cat { grid-template-columns: 8rem 1fr 4.5rem; gap: 0.6rem; }
+    .profile-cat-n { display: none; }
     .profile-buzz { grid-template-columns: 28px 1fr; grid-template-rows: auto auto; }
     .profile-buzz-stats { grid-column: 2; text-align: left; flex-direction: row; gap: 0.6rem; align-items: baseline; }
 }
@@ -5341,6 +5371,7 @@ a.ed-level-chip { text-decoration: none; }
 /* PP popup on the reader resolution block */
 .pp-pop {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
     padding: 0.18rem 0.55rem;
@@ -5354,7 +5385,14 @@ a.ed-level-chip { text-decoration: none; }
     letter-spacing: 0.04em;
     margin-left: 0.6rem;
 }
+.pp-mod { cursor: help; border-bottom: 1px dotted currentcolor; }
 .pp-pop small { font-weight: 400; opacity: 0.75; margin-left: 2px; }
+.pp-pop small.pp-pop-total { font-weight: 600; opacity: 1; }
+.pp-pop.pp-pop-loss {
+    background: var(--bg-raised);
+    color: var(--ink-muted);
+    border-color: var(--border);
+}
 .pp-pop.pp-pop-replay {
     background: var(--bg-raised);
     color: var(--ink-muted);
