@@ -2,7 +2,7 @@ import { tossupData } from '../collections.js';
 import { clueDifficulty, tossups } from '../../certamenreader/collections.js';
 import getUserId from '../get-user-id.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, usableProfile } from '../../../lib/clue-difficulty.js';
-import { computePP } from '../../../lib/performance-points.js';
+import { ACCURACY_WINDOW, computePP, recentAccuracy } from '../../../lib/performance-points.js';
 import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
@@ -102,9 +102,17 @@ async function recordTossupData (username, data) {
   // where the browser says it landed, or later if the celerity it reported
   // points later.
   let buzz = null;
+  let accuracy = 0;
   if (!ppReason) {
     const profile = usableProfile(await clueDifficulty.findOne({ _id: tossupId }), readText) ?? defaultProfile(readText);
     const buzzedAt = Math.max(buzzpointIndex, Math.floor((1 - newData.celerity) * readText.length));
+    // Earlier buzzes that earned PP, and wrong ones. Replays and self-graded
+    // answers earn none, so they can't be used to raise accuracy.
+    const earlier = await tossupData.find(
+      { user_id: userId, privateSet: { $ne: true }, $or: [{ pp: { $gt: 0 } }, { isCorrect: false, celerity: { $gt: 0.01 } }] },
+      { projection: { isCorrect: 1 } }
+    ).sort({ recordedAt: -1 }).limit(ACCURACY_WINDOW - 1).toArray();
+    accuracy = recentAccuracy([true, ...earlier.map(b => b.isCorrect === true)]);
     buzz = buzzDifficulty(profile, buzzedAt, readText.length);
     newData.clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
   }
@@ -114,6 +122,7 @@ async function recordTossupData (username, data) {
       isCorrect,
       clueDifficulty: buzz.difficulty,
       speed: buzz.speed,
+      accuracy,
       difficulty: tossup.set?.difficulty ?? tossup.difficulty,
       packetName: tossup.packet?.name || tossup.packetName
     });

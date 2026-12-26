@@ -5,7 +5,7 @@ import { weightedTopSum, activityBonus, PP_TOP_N } from '../../lib/performance-p
 
 /**
  * Aggregate leaderboard with osu-style weighting:
- *   each user's top 100 buzzes contribute pp_i × 0.95^(i-1),
+ *   each user's best buzzes contribute pp_i × 0.95^(i-1),
  *   plus a saturating activity bonus.
  *
  * Implementation: pull every user's full PP-bearing buzz list (sorted desc)

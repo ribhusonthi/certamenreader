@@ -39,7 +39,7 @@ import fs from 'fs';
 import path from 'path';
 import { MongoClient, ObjectId } from 'mongodb';
 import { buzzDifficulty, defaultProfile, usableProfile } from '../lib/clue-difficulty.js';
-import { computePP, totalPP } from '../lib/performance-points.js';
+import { ACCURACY_WINDOW, computePP, isWrongBuzz, recentAccuracy, totalPP } from '../lib/performance-points.js';
 import { GIVEN_ANSWER_LOGGED_SINCE, plainText, ppBlockReason } from '../lib/pp-rules.js';
 
 const args = process.argv.slice(2);
@@ -105,6 +105,7 @@ async function main () {
   const playedAt = row => row.recordedAt ? new Date(row.recordedAt).getTime() : 0;
   plays.sort((a, b) => playedAt(a) - playedAt(b) || (String(a._id) < String(b._id) ? -1 : 1));
 
+  const latest = new Map(); // user → their newest buzzes first, right or wrong
   const seen = new Set();
   const reasons = {};
   const before = new Map(); // user → { pps, correct }
@@ -140,6 +141,12 @@ async function main () {
       buzzpointIndex: row.buzzpointIndex,
       questionText: plainText(row.questionText)
     });
+    if (!latest.has(user)) latest.set(user, []);
+    const buzzes = latest.get(user);
+    if (!reason || (row.privateSet !== true && isWrongBuzz({ isCorrect, celerity: row.celerity }))) {
+      buzzes.unshift(isCorrect);
+      buzzes.length = Math.min(buzzes.length, ACCURACY_WINDOW);
+    }
     let pp = 0;
     let clueDifficulty;
     if (!reason) {
@@ -148,7 +155,7 @@ async function main () {
       const profile = usableProfile(profiles.get(String(row.tossup_id)), text) ?? defaultProfile(text);
       const buzz = buzzDifficulty(profile, (1 - (row.celerity || 0)) * text.length, text.length);
       clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
-      pp = computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, difficulty: setDiff ?? row.difficulty, packetName: row.packetName });
+      pp = computePP({ isCorrect: true, clueDifficulty: buzz.difficulty, speed: buzz.speed, accuracy: recentAccuracy(buzzes), difficulty: setDiff ?? row.difficulty, packetName: row.packetName });
     }
     const label = punctuationOnly ? 'punctuation-answer' : (reason ?? 'scored');
     reasons[label] = reasons[label] || { rows: 0, ppBefore: 0 };

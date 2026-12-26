@@ -1,6 +1,6 @@
 import { constructionCount, languageKind, normalizeWord, splitClues } from '../lib/clue-text.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, textHash, usableProfile } from '../lib/clue-difficulty.js';
-import { clueFactor, computePP } from '../lib/performance-points.js';
+import { computePP, isWrongBuzz, recentAccuracy, starsOf, weightedTopSum } from '../lib/performance-points.js';
 
 import { assert } from 'chai';
 import mocha from 'mocha';
@@ -38,11 +38,28 @@ mocha.describe('clue difficulty', () => {
   });
 
   mocha.it('pays more for a rare clue late than a stock clue early', () => {
-    const at = (clueDifficulty, speed) => computePP({ isCorrect: true, clueDifficulty, speed, difficulty: 10 });
+    const at = (clueDifficulty, speed) => computePP({ isCorrect: true, clueDifficulty, speed, accuracy: 0.8, difficulty: 10 });
     assert.isAbove(at(0.8, 0), at(0.2, 1));
     assert.isAbove(at(0.8, 1), at(0.8, 0));
-    assert.equal(computePP({ isCorrect: false, clueDifficulty: 1, speed: 1 }), 0);
-    assert.isAbove(clueFactor(1), clueFactor(0.5));
+    assert.equal(computePP({ isCorrect: false, clueDifficulty: 1, speed: 1, accuracy: 1 }), 0);
+    assert.equal(starsOf(0), 2);
+    assert.equal(starsOf(1), 6);
+  });
+
+  mocha.describe('osu!-style weighting', () => {
+    mocha.it('scales a buzz by accuracy over the last 20 buzzes', () => {
+      assert.closeTo(recentAccuracy([true]), 0.62, 1e-9);
+      assert.equal(recentAccuracy(Array(20).fill(true)), 1);
+      assert.equal(recentAccuracy([true, ...Array(19).fill(false), ...Array(50).fill(true)]), 0.05);
+    });
+    mocha.it('counts a wrong early buzz, not a tossup heard to the end', () => {
+      assert.isTrue(isWrongBuzz({ isCorrect: false, celerity: 0.6 }));
+      assert.isFalse(isWrongBuzz({ isCorrect: false, celerity: 0 }));
+      assert.isFalse(isWrongBuzz({ isCorrect: true, celerity: 0.6 }));
+    });
+    mocha.it('weights each buzz 5% less than the one above it', () => {
+      assert.equal(weightedTopSum([100, 110, 90, 100, 80]), Math.round(110 + 95 + 90.25 + 77.1638 + 65.1605));
+    });
   });
 
   mocha.it('names difficulties', () => {
