@@ -89,6 +89,8 @@
   color: var(--ink-muted);
 }
 
+.profile-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
 .profile-page .profile-badges {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -175,6 +177,9 @@
   dt { font-size: var(--t-sm); white-space: nowrap; color: var(--ink-muted); }
   dd { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 }
+
+// On the homepage, the cards for recent plays and stars sit under this one.
+#home-profile { margin-bottom: 1.25rem; }
 
 // ── Sections ────────────────────────────────────────────────────────────
 

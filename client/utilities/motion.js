@@ -265,7 +265,7 @@ const pills = widths => `<div class="m-skeleton-pills">${widths
 
 /**
  * Build editorial skeleton HTML for common CertamenReader surfaces.
- * @param {'cards'|'rows'|'stage'|'table'|'table-rows'|'set-grid'|'pills'|'stats'|'breakdown'|'charts'|'tournament-cards'|'search'|'settings'|'profile'} variant
+ * @param {'cards'|'rows'|'stage'|'table'|'table-rows'|'set-grid'|'pills'|'stats'|'breakdown'|'charts'|'tournament-cards'|'search'|'settings'|'profile'|'profile-card'} variant
  * @param {number} [count=4]
  * The server draws these into the page too: an empty element marked
  * data-skeleton="rows 8" arrives already filled (renderPage() in
@@ -402,7 +402,7 @@ export function skeletonMarkup (variant = 'cards', count = 4) {
     return `<div class="settings-grid" role="status" aria-label="Loading settings">${items}</div>`;
   }
 
-  if (variant === 'profile') {
+  if (variant === 'profile' || variant === 'profile-card') {
     return `
       <section class="profile-card" role="status" aria-label="Loading profile">
         <div class="profile-cover"></div>
@@ -418,7 +418,7 @@ export function skeletonMarkup (variant = 'cards', count = 4) {
           <span class="m-skeleton" style="display:block;height:260px;border-radius:var(--r-md)"></span>
         </div>
       </section>
-      ${skeletonMarkup('cards', n)}
+      ${variant === 'profile' ? skeletonMarkup('cards', n) : ''}
     `;
   }
 

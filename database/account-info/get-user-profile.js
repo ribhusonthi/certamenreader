@@ -68,7 +68,8 @@ async function getUserProfile (username, { topN = 20, viewerUsername = null } = 
     { projection: { _id: 1, username: 1, createdAt: 1, usernameSet: 1, ban: 1, picture: 1, favoriteCategory: 1 } }
   );
   if (!user) return null;
-  if (user.username.includes('@')) return null;
+  // A username that is still an email address is only shown to its owner.
+  if (user.username.includes('@') && viewerUsername !== user.username) return null;
   // A banned player's profile is hidden from everyone but themself.
   if (isHidden(user) && viewerUsername !== user.username) return null;
 
