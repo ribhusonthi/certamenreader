@@ -1,7 +1,7 @@
 import { namesOf } from '../../lib/category-names.js';
 import { tossupData } from './collections.js';
 import getRecentLosses from './get-recent-losses.js';
-import { isHidden } from '../../lib/player-bans.js';
+import { isListed } from '../../lib/player-bans.js';
 import { weightedTopSum, activityBonus, PP_TOP_N } from '../../lib/performance-points.js';
 
 /**
@@ -60,7 +60,7 @@ async function getLeaderboard ({ limit = 100, category } = {}) {
   const rows = grouped
     // Banned players and accounts waiting to be deleted drop off the
     // leaderboard straight away.
-    .filter(r => r.user?.username && r.user?.usernameSet === true && !r.user.username.includes('@') && !r.user.deactivatedAt && !isHidden(r.user))
+    .filter(r => isListed(r.user))
     .map(r => {
       const weightedPP = weightedTopSum(r.topPPs);
       const bonusPP = activityBonus(r.buzzes);

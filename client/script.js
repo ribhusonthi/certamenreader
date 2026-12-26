@@ -180,10 +180,11 @@ function buildAccountDropdown ({ authed, name, username, admin, picture }) {
   const label = username || name || 'Account';
   const display = escapeHTML(label);
 
-  // Your profile and starred questions live on the home page now, which the
-  // logo links to, so the menu only carries what isn't there.
+  // Starred questions live on the home page, which the logo links to, so the
+  // menu only carries what isn't there.
   const authedItems = `
     <li class="ed-user-menu-hdr">Signed in as <b>${display}</b></li>
+    ${username ? `<li><a class="dropdown-item" href="/user/profile/${encodeURIComponent(username)}">Your profile</a></li>` : ''}
     <li><a class="dropdown-item" href="/user/stats/tossups">Stats &amp; progress</a></li>
     <li><a class="dropdown-item" href="/upload">Upload packet</a></li>
     <li><a class="dropdown-item" href="/settings">Settings</a></li>
