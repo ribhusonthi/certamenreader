@@ -139,9 +139,10 @@ const DOUBLE_TIME_SPEED = 70;
 const activeMods = { highlight: false, quickAnswer: false };
 let slowestSpeed = 100; // lowest slider position while it was being read
 let pausedThisTossup = false;
-// Highlight shows this many words at a time: enough to read at full speed.
-const HIGHLIGHT_WORDS = 3;
-let highlightedWords = []; // the letters of each word still showing
+// Highlight shows each word for as long as it takes to read out, but at least
+// this long, so short words can be seen at high speeds.
+const MIN_WORD_MS = 120;
+let highlightedWord = null;
 let questionNumber = 0; // 1-indexed within current packet
 let randomTossups = [];
 let randomTossupsRequestId = 0;
@@ -1196,7 +1197,7 @@ async function loadNextQuestion () {
   slowestSpeed = 100;
   activeMods.highlight = Boolean(settings.modHighlight);
   activeMods.quickAnswer = Boolean(settings.modQuickAnswer);
-  highlightedWords = [];
+  highlightedWord = null;
   questionEl.classList.toggle('is-highlighting', activeMods.highlight);
   setBarPhase('reading');
   readQuestion();
@@ -1239,6 +1240,7 @@ function readQuestion () {
   if (currentlyBuzzing) return;
 
   if (!typing || typing.index >= typing.chars.length) {
+    highlightedWord?.classList.add('is-past');
     if (tossupTextSplit.length === 0) {
       typing = null;
       pauseBtn.disabled = true;
@@ -1247,12 +1249,6 @@ function readQuestion () {
     const word = tossupTextSplit.shift();
     updateCelerity();
     typing = { word, chars: (word + ' ').split(''), index: 0 };
-    if (activeMods.highlight) {
-      highlightedWords.push([]);
-      if (highlightedWords.length > HIGHLIGHT_WORDS) {
-        for (const letter of highlightedWords.shift()) letter.classList.add('is-past');
-      }
-    }
   }
 
   const current = typing;
@@ -1283,9 +1279,17 @@ function readQuestion () {
 
     const span = document.createElement('span');
     span.className = 'letter-token';
-    span.textContent = current.chars[current.index];
     questionEl.appendChild(span);
-    if (activeMods.highlight) highlightedWords.at(-1).push(span);
+    if (activeMods.highlight) {
+      // The word shows whole, for the time its letters would have taken.
+      span.textContent = current.word;
+      questionEl.appendChild(document.createTextNode(' '));
+      highlightedWord = span;
+      current.index = current.chars.length;
+      timeoutID = window.setTimeout(renderNextLetter, Math.max(MIN_WORD_MS, base * current.chars.length));
+      return;
+    }
+    span.textContent = current.chars[current.index];
     current.index++;
 
     timeoutID = window.setTimeout(renderNextLetter, base);
