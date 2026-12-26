@@ -2,7 +2,7 @@ import { tossupData } from '../collections.js';
 import { clueDifficulty, tossups } from '../../certamenreader/collections.js';
 import getUserId from '../get-user-id.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, isBeforeFirstClue, usableProfile } from '../../../lib/clue-difficulty.js';
-import { ACCURACY_WINDOW, computePP, GUESS_LOSS, isWrongBuzz, recentAccuracy } from '../../../lib/performance-points.js';
+import { ACCURACY_WINDOW, computePP, GUESS_LOSS, isWrongBuzz, recentAccuracy, totalChange } from '../../../lib/performance-points.js';
 import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
@@ -135,6 +135,14 @@ async function recordTossupData (username, data) {
       difficulty: tossup.set?.difficulty ?? tossup.difficulty,
       packetName: tossup.packet?.name || tossup.packetName
     });
+  let change = 0;
+  if (newData.pp > 0 || newData.ppLoss > 0) {
+    const counted = await tossupData.find(
+      { user_id: userId, $or: [{ pp: { $gt: 0 } }, { ppLoss: { $gt: 0 } }] },
+      { projection: { _id: 0, pp: 1, ppLoss: 1 } }
+    ).sort({ recordedAt: -1 }).toArray();
+    change = totalChange(counted, newData);
+  }
   if (isCorrect && ppReason) newData.ppReason = ppReason;
   if (ppReason === 'replay') newData.replay = true;
   if (selfGraded) newData.selfGraded = true;
@@ -169,7 +177,7 @@ async function recordTossupData (username, data) {
   const result = await tossupData.insertOne(newData);
   // Echo PP back so the client can display "+NNN pp" without recomputing.
   // `replay` / `ppReason` let the client tell the user why PP is 0.
-  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, ppLoss: newData.ppLoss ?? 0, clueLabel: difficultyLabel(newData.clueDifficulty) };
+  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, ppLoss: newData.ppLoss ?? 0, totalChange: change, clueLabel: difficultyLabel(newData.clueDifficulty) };
 }
 
 export default recordTossupData;

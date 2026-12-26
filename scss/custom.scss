@@ -5377,6 +5377,7 @@ a.ed-level-chip { text-decoration: none; }
     margin-left: 0.6rem;
 }
 .pp-pop small { font-weight: 400; opacity: 0.75; margin-left: 2px; }
+.pp-pop small.pp-pop-total { font-weight: 600; opacity: 1; }
 .pp-pop.pp-pop-loss {
     background: var(--bg-raised);
     color: var(--ink-muted);

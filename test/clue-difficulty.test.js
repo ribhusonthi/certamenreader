@@ -1,6 +1,6 @@
 import { constructionCount, firstClueStart, languageKind, normalizeWord, splitClues } from '../lib/clue-text.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, isBeforeFirstClue, textHash, usableProfile } from '../lib/clue-difficulty.js';
-import { computePP, isWrongBuzz, recentAccuracy, recentLosses, starsOf, totalPP, weightedTopSum } from '../lib/performance-points.js';
+import { computePP, isWrongBuzz, recentAccuracy, recentLosses, starsOf, totalChange, totalFrom, totalPP, weightedTopSum } from '../lib/performance-points.js';
 
 import { assert } from 'chai';
 import mocha from 'mocha';
@@ -62,6 +62,14 @@ mocha.describe('clue difficulty', () => {
       assert.equal(recentLosses([...Array(100).fill(0), 10]), 0);
       assert.equal(totalPP([100], 1, 14), totalPP([100], 1) - 14);
       assert.equal(totalPP([5], 1, 50), 0);
+    });
+    mocha.it('says how far one buzz moves the total', () => {
+      const best = Array.from({ length: 50 }, () => ({ pp: 400 }));
+      assert.equal(totalChange([], { pp: 300 }), 300);
+      assert.isBelow(totalChange(best, { pp: 300 }), 30);
+      assert.equal(totalChange(best, { pp: 0, ppLoss: 5 }), -5);
+      assert.equal(totalChange([], { pp: 0, ppLoss: 5 }), 0);
+      assert.equal(totalFrom([{ pp: 90 }, { ppLoss: 5 }]), totalPP([90], 1, 5));
     });
     mocha.it('weights each buzz 5% less than the one above it', () => {
       assert.equal(weightedTopSum([100, 110, 90, 100, 80]), Math.round(110 + 95 + 90.25 + 77.1638 + 65.1605));

@@ -1249,6 +1249,13 @@ function readQuestion () {
   renderNextLetter();
 }
 
+/** "total +14": how far the buzz moved the player's total PP. */
+function totalChangeHTML (change) {
+  if (typeof change !== 'number') return '';
+  const sign = change < 0 ? '−' : '+';
+  return `<small class="pp-pop-total" title="How much your total PP changed. Your best buzzes count the most, so most buzzes add less than they earn.">· total ${sign}${Math.abs(change).toLocaleString()}</small>`;
+}
+
 // ── Smooth Single-Pass Answer Reveal ────────────────────────────────────────
 async function recordAndRenderPP (t) {
   if (!t || previous.recorded) return;
@@ -1272,12 +1279,12 @@ async function recordAndRenderPP (t) {
   previous.recorded = true;
 
   if (!previous.isCorrect && result?.ppLoss > 0) {
-    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong guess before the first clue costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small></span>`;
+    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong guess before the first clue costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small>${totalChangeHTML(result.totalChange)}</span>`;
   }
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
       const clue = result.clueLabel ? `<small title="How hard the clues were when you buzzed">· ${result.clueLabel}</small>` : '';
-      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}</span>`;
+      ppSlotEl.innerHTML = `<span class="pp-pop">+${result.pp.toLocaleString()}<small>pp</small>${clue}${totalChangeHTML(result.totalChange)}</span>`;
     } else if (result.replay) {
       ppSlotEl.innerHTML = '<span class="pp-pop pp-pop-replay" title="You have played this question before, so it earns no PP.">replay · 0 pp</span>';
     } else if (result.ppReason === 'self-graded') {
