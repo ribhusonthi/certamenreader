@@ -1271,6 +1271,9 @@ async function recordAndRenderPP (t) {
   }
   previous.recorded = true;
 
+  if (!previous.isCorrect && result?.ppLoss > 0) {
+    ppSlotEl.innerHTML = `<span class="pp-pop pp-pop-loss" title="A wrong early guess costs a little PP. It stops counting after 100 more buzzes.">−${result.ppLoss}<small>pp</small></span>`;
+  }
   if (previous.isCorrect && result) {
     if (typeof result.pp === 'number' && result.pp > 0) {
       const clue = result.clueLabel ? `<small title="How hard the clues were when you buzzed">· ${result.clueLabel}</small>` : '';

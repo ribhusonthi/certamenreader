@@ -1,4 +1,5 @@
 import { tossupData, users } from './collections.js';
+import getRecentLosses from './get-recent-losses.js';
 import {
   weightedTopSum, activityBonus, PP_TOP_N, PP_WEIGHT_DECAY
 } from '../../lib/performance-points.js';
@@ -49,15 +50,17 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
     }
   ).sort({ pp: -1, recordedAt: -1 }).toArray();
 
-  const [allBuzzes, seen, { setList }] = await Promise.all([
+  const [allBuzzes, seen, { setList }, losses] = await Promise.all([
     buzzesQuery,
     tossupData.countDocuments({ user_id: user._id }),
-    getSetList(viewerUsername)
+    getSetList(viewerUsername),
+    getRecentLosses({ user_id: user._id })
   ]);
   const correctBuzzes = allBuzzes.length;
   const ppList = allBuzzes.map(b => b.pp);
   const weightedPP = weightedTopSum(ppList);
   const bonusPP = activityBonus(correctBuzzes);
+  const lostPP = losses.get(String(user._id)) ?? 0;
   const bestPP = correctBuzzes ? Math.round(allBuzzes[0].pp) : 0;
   const avgCelerity = correctBuzzes
     ? allBuzzes.reduce((s, b) => s + (b.celerity || 0), 0) / correctBuzzes
@@ -100,9 +103,10 @@ async function getUserProfile (username, { topN = 15, viewerUsername = null } = 
       isViewer: viewerUsername === user.username
     },
     stats: {
-      totalPP: weightedPP + bonusPP,
+      totalPP: Math.max(0, weightedPP + bonusPP - lostPP),
       weightedPP,
       bonusPP,
+      lostPP,
       correctBuzzes,
       seen,
       bestPP,

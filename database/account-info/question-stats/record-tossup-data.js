@@ -2,7 +2,7 @@ import { tossupData } from '../collections.js';
 import { clueDifficulty, tossups } from '../../certamenreader/collections.js';
 import getUserId from '../get-user-id.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, usableProfile } from '../../../lib/clue-difficulty.js';
-import { ACCURACY_WINDOW, computePP, recentAccuracy } from '../../../lib/performance-points.js';
+import { ACCURACY_WINDOW, computePP, guessLoss, isWrongBuzz, recentAccuracy } from '../../../lib/performance-points.js';
 import { gradeTossupAnswer, plainText, ppBlockReason } from '../../../lib/pp-rules.js';
 import { clampNumber, parseObjectId } from '../../../server/validate.js';
 
@@ -103,9 +103,18 @@ async function recordTossupData (username, data) {
   // points later.
   let buzz = null;
   let accuracy = 0;
-  if (!ppReason) {
+  const wrongGuess = isWrongBuzz(newData) && !seenBefore && !isPrivateSet;
+  if (!ppReason || wrongGuess) {
     const profile = usableProfile(await clueDifficulty.findOne({ _id: tossupId }), readText) ?? defaultProfile(readText);
-    const buzzedAt = Math.max(buzzpointIndex, Math.floor((1 - newData.celerity) * readText.length));
+    const buzzedAt = Math.max(buzzpointIndex ?? 0, Math.floor((1 - newData.celerity) * readText.length));
+    buzz = buzzDifficulty(profile, buzzedAt, readText.length);
+  }
+  if (wrongGuess) {
+    // Kept apart from pp, which stays 0: the loss fades after 100 more buzzes.
+    const loss = guessLoss(buzz.speed);
+    if (loss > 0) newData.ppLoss = loss;
+  }
+  if (!ppReason) {
     // Earlier buzzes that earned PP, and wrong ones. Replays and self-graded
     // answers earn none, so they can't be used to raise accuracy.
     const earlier = await tossupData.find(
@@ -113,7 +122,6 @@ async function recordTossupData (username, data) {
       { projection: { isCorrect: 1 } }
     ).sort({ recordedAt: -1 }).limit(ACCURACY_WINDOW - 1).toArray();
     accuracy = recentAccuracy([true, ...earlier.map(b => b.isCorrect === true)]);
-    buzz = buzzDifficulty(profile, buzzedAt, readText.length);
     newData.clueDifficulty = Math.round(buzz.difficulty * 1000) / 1000;
   }
   newData.pp = ppReason
@@ -160,7 +168,7 @@ async function recordTossupData (username, data) {
   const result = await tossupData.insertOne(newData);
   // Echo PP back so the client can display "+NNN pp" without recomputing.
   // `replay` / `ppReason` let the client tell the user why PP is 0.
-  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, clueLabel: difficultyLabel(newData.clueDifficulty) };
+  return { ...result, pp: newData.pp, replay: !!newData.replay, ppReason: newData.ppReason ?? null, ppLoss: newData.ppLoss ?? 0, clueLabel: difficultyLabel(newData.clueDifficulty) };
 }
 
 export default recordTossupData;

@@ -1,6 +1,6 @@
 import { constructionCount, languageKind, normalizeWord, splitClues } from '../lib/clue-text.js';
 import { buzzDifficulty, defaultProfile, difficultyLabel, textHash, usableProfile } from '../lib/clue-difficulty.js';
-import { computePP, isWrongBuzz, recentAccuracy, starsOf, weightedTopSum } from '../lib/performance-points.js';
+import { computePP, guessLoss, isWrongBuzz, recentAccuracy, recentLosses, starsOf, totalPP, weightedTopSum } from '../lib/performance-points.js';
 
 import { assert } from 'chai';
 import mocha from 'mocha';
@@ -56,6 +56,14 @@ mocha.describe('clue difficulty', () => {
       assert.isTrue(isWrongBuzz({ isCorrect: false, celerity: 0.6 }));
       assert.isFalse(isWrongBuzz({ isCorrect: false, celerity: 0 }));
       assert.isFalse(isWrongBuzz({ isCorrect: true, celerity: 0.6 }));
+    });
+    mocha.it('takes a little for a wrong early guess, and forgets it after 100 buzzes', () => {
+      assert.equal(guessLoss(1), 5);
+      assert.equal(guessLoss(0), 0);
+      assert.equal(recentLosses([0, 10, 4]), 14);
+      assert.equal(recentLosses([...Array(100).fill(0), 10]), 0);
+      assert.equal(totalPP([100], 1, 14), totalPP([100], 1) - 14);
+      assert.equal(totalPP([5], 1, 50), 0);
     });
     mocha.it('weights each buzz 5% less than the one above it', () => {
       assert.equal(weightedTopSum([100, 110, 90, 100, 80]), Math.round(110 + 95 + 90.25 + 77.1638 + 65.1605));

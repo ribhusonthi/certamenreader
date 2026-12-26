@@ -205,7 +205,7 @@ async function loadPpTile () {
     });
     const mine = leaderboard.find(row => row.username === username);
     if (mine) {
-      setText('tile-pp', Math.round(mine.weightedPP).toLocaleString());
+      setText('tile-pp', Math.round(mine.totalPP).toLocaleString());
       setText('tile-pp-sub', `#${mine.rank} of ${leaderboard.length} ranked`);
     } else {
       setText('tile-pp', '0');
