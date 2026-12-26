@@ -29,8 +29,9 @@ const crosshair = {
  * @param {string} config.id - of the canvas
  * @param {Array<{ label: string, reference?: boolean }>} config.series
  *   A `reference` series is a dashed level to compare with, left out of the tooltip.
+ * @param {number[]} [config.rank] - the ranks to be drawn. 1 is best, so it sits at the top.
  */
-export function createChart ({ id, series, max, format = value => value.toLocaleString() }) {
+export function createChart ({ id, series, max, rank, format = value => value.toLocaleString() }) {
   const ink = token('--ink');
   const muted = token('--ink-muted');
   const grid = token('--border-soft');
@@ -90,11 +91,13 @@ export function createChart ({ id, series, max, format = value => value.toLocale
           ticks: { color: muted, font, maxTicksLimit: 6, maxRotation: 0 }
         },
         y: {
-          beginAtZero: true,
+          beginAtZero: !rank,
+          reverse: Boolean(rank),
+          ...(rank && { min: Math.max(1, Math.min(...rank) - 2), max: Math.max(...rank) + 2 }),
           suggestedMax: max,
           grid: { color: grid },
           border: { display: false },
-          ticks: { color: muted, font, maxTicksLimit: 5, callback: value => format(value) }
+          ticks: { color: muted, font, maxTicksLimit: 5, precision: 0, callback: value => format(value) }
         }
       }
     }

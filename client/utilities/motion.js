@@ -404,19 +404,20 @@ export function skeletonMarkup (variant = 'cards', count = 4) {
 
   if (variant === 'profile') {
     return `
-      <header class="c-page-head profile-page-head" role="status" aria-label="Loading profile">
-        <span class="c-page-head__eyebrow">Player profile</span>
-        <div class="profile-hdr-row" style="margin-top:0.75rem">
-          <div class="profile-hdr-left">
-            <span class="m-skeleton m-skeleton--circle" style="width:52px;height:52px;flex-shrink:0"></span>
-            <div style="display:flex;flex-direction:column;gap:0.45rem;min-width:160px">
-              <span class="m-skeleton m-skeleton--title" style="width:180px"></span>
-              <span class="m-skeleton m-skeleton--line" style="width:110px"></span>
-            </div>
+      <section class="profile-card" role="status" aria-label="Loading profile">
+        <div class="profile-cover"></div>
+        <div class="profile-id">
+          <span class="profile-avatar m-skeleton m-skeleton--circle"></span>
+          <div class="profile-who">
+            <span class="m-skeleton m-skeleton--title" style="width:180px"></span>
+            <span class="m-skeleton m-skeleton--line" style="width:110px;margin-top:0.6rem"></span>
           </div>
         </div>
-      </header>
-      <div style="margin-bottom:1.5rem">${skeletonMarkup('stats', 4)}</div>
+        <div class="profile-body">
+          <span class="m-skeleton" style="display:block;height:260px;border-radius:var(--r-md)"></span>
+          <span class="m-skeleton" style="display:block;height:260px;border-radius:var(--r-md)"></span>
+        </div>
+      </section>
       ${skeletonMarkup('cards', n)}
     `;
   }
