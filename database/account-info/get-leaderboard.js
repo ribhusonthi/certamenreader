@@ -50,7 +50,7 @@ async function getLeaderboard ({ limit = 100, category } = {}) {
         from: 'users',
         localField: '_id',
         foreignField: '_id',
-        pipeline: [{ $project: { username: 1, usernameSet: 1, deactivatedAt: 1, ban: 1, picture: 1 } }],
+        pipeline: [{ $project: { username: 1, usernameSet: 1, deactivatedAt: 1, ban: 1, picture: 1, dev: 1 } }],
         as: 'user'
       }
     },
@@ -68,6 +68,7 @@ async function getLeaderboard ({ limit = 100, category } = {}) {
       return {
         username: r.user.username,
         picture: r.user.picture,
+        dev: r.user.dev === true || undefined,
         totalPP: Math.max(0, weightedPP + bonusPP - lostPP),
         weightedPP,
         bonusPP,

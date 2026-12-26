@@ -1,7 +1,7 @@
 // How a player's profile looks, on their profile page and on their own homepage.
 
-import { avatarHTML } from '../utilities/avatar.js';
 import { createChart } from './stats/line-chart.js';
+import { devBadge } from '../utilities/dev-badge.js';
 import { initSegmented } from '../utilities/motion.js';
 import { escapeHTML, formatAnswerline } from '../utilities/strings.js';
 
@@ -71,9 +71,8 @@ export function profileCard ({ user, stats, history, rankHistory, clues, categor
       <section class="profile-card">
         <div class="profile-cover" data-cat="${escapeHTML(color)}"></div>
         <div class="profile-id">
-          <span class="profile-portrait" data-cat="${escapeHTML(color)}">${avatarHTML('profile-avatar', user.username, user.picture)}</span>
           <div class="profile-who">
-            <h1 class="profile-name">${escapeHTML(user.username)}</h1>
+            <h1 class="profile-name">${escapeHTML(user.username)}${devBadge(user.dev)}</h1>
             <div class="profile-facts">
               ${user.joined ? `<span>Joined ${escapeHTML(new Date(user.joined).toLocaleDateString(undefined, { year: 'numeric', month: 'short' }))}</span>` : ''}
               ${user.favoriteCategory ? `<span>Favorite category ${catBadge(user.favoriteCategory)}</span>` : ''}

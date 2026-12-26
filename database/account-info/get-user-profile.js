@@ -65,7 +65,7 @@ const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
 async function getUserProfile (username, { topN = 20, viewerUsername = null } = {}) {
   const user = await users.findOne(
     { username, usernameSet: true, deactivatedAt: { $exists: false } },
-    { projection: { _id: 1, username: 1, createdAt: 1, usernameSet: 1, ban: 1, picture: 1, favoriteCategory: 1 } }
+    { projection: { _id: 1, username: 1, createdAt: 1, usernameSet: 1, ban: 1, picture: 1, favoriteCategory: 1, dev: 1 } }
   );
   if (!user) return null;
   // A username that is still an email address is only shown to its owner.
@@ -162,6 +162,7 @@ async function getUserProfile (username, { topN = 20, viewerUsername = null } = 
       favoriteCategory: user.favoriteCategory,
       // Pictures are only for signed-in players.
       picture: viewerUsername ? user.picture : undefined,
+      dev: user.dev === true || undefined,
       isViewer: viewerUsername === user.username
     },
     stats: {

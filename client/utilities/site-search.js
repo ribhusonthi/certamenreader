@@ -1,4 +1,4 @@
-import { avatarHTML } from './avatar.js';
+import { devBadge } from './dev-badge.js';
 import { escapeHTML } from './strings.js';
 
 // The search in the top bar: players by username, and question sets.
@@ -27,9 +27,9 @@ function openSearch () {
   modal.show();
 }
 
-const playerRow = ({ username, picture }, i) => `
+const playerRow = ({ username, dev }, i) => `
   <a class="site-search__row" href="/user/profile/${encodeURIComponent(username)}"${i >= FIRST_PLAYERS ? ' hidden' : ''}>
-    ${avatarHTML('site-search__avatar', username, picture)}<span class="site-search__name">${escapeHTML(username)}</span>
+    <span class="site-search__name">${escapeHTML(username)}</span>${devBadge(dev)}
   </a>`;
 
 const setRow = set => `

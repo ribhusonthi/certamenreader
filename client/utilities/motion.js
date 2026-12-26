@@ -407,7 +407,6 @@ export function skeletonMarkup (variant = 'cards', count = 4) {
       <section class="profile-card" role="status" aria-label="Loading profile">
         <div class="profile-cover"></div>
         <div class="profile-id">
-          <span class="profile-avatar m-skeleton m-skeleton--circle"></span>
           <div class="profile-who">
             <span class="m-skeleton m-skeleton--title" style="width:180px"></span>
             <span class="m-skeleton m-skeleton--line" style="width:110px;margin-top:0.6rem"></span>
