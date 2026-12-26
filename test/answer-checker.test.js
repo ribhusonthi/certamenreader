@@ -365,6 +365,8 @@ mocha.describe('answer-checker', () => {
     mocha.it('accepts the asked-for number from an "any two of" list', () => {
       const line = 'Any Two Of: Lēx Iūlia / Lēx Plautia Papīria / Lex Pompeia';
       assert.equal(check(line, 'lex pompeia and lex iulia'), 'accept');
+      assert.equal(check('Any two of: Medea / Thyestes / The Trojan Women', 'Thyestes and the Trojan Women'), 'accept');
+      assert.equal(check('Any two of: Marius, Victorinus, Quietus/Quintus', 'victorinus, marius'), 'accept');
       assert.notEqual(check(line, 'lex pompeia'), 'accept');
       assert.notEqual(check(line, 'lex pompeia, lex pompeia'), 'accept');
       assert.notEqual(check(line, 'lex pompeia and lex julia agraria'), 'accept');
